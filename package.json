@@ -1,0 +1,25 @@
+{
+  "name": "language-learner",
+  "private": true,
+  "packageManager": "pnpm@10.17.1",
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "scripts": {
+    "build": "turbo run build",
+    "check": "turbo run check test",
+    "dev": "turbo run dev",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test:realtime:web": "playwright test tests/realtime-web.spec.ts",
+    "test": "turbo run test",
+    "typecheck": "turbo run check"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.62.1",
+    "prettier": "3.6.2",
+    "turbo": "2.5.6",
+    "typescript": "5.9.2",
+    "vitest": "3.2.4"
+  }
+}

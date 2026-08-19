@@ -1,0 +1,30 @@
+{
+  "expo": {
+    "name": "Realtime Transport Spike",
+    "slug": "language-learner-realtime-spike",
+    "version": "0.0.1",
+    "platforms": ["ios", "android"],
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "ios": {
+      "bundleIdentifier": "com.languagelearner.realtimespike",
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "The realtime transport spike needs microphone access to verify bidirectional speech."
+      }
+    },
+    "android": {
+      "package": "com.languagelearner.realtimespike",
+      "permissions": ["RECORD_AUDIO"]
+    },
+    "plugins": [
+      "expo-dev-client",
+      [
+        "@config-plugins/react-native-webrtc",
+        {
+          "microphonePermission": "The realtime transport spike needs microphone access to verify bidirectional speech."
+        }
+      ]
+    ]
+  }
+}

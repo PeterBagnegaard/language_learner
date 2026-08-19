@@ -1,0 +1,97 @@
+import { describe, expect, it } from 'vitest';
+import { orderIceCreamEnDe } from '../task/fixtures.js';
+import { snapshotTask } from '../task/task.js';
+import { Session, type SessionEvent } from './session.js';
+
+function activeSession(): Session {
+  const session = Session.create({
+    id: 'session-1',
+    learnerId: 'learner-1',
+    ownerUserId: 'user-1',
+    task: snapshotTask(orderIceCreamEnDe),
+  });
+  session.activate(new Date('2026-08-19T10:00:00Z'));
+  session.addTurn({
+    id: 'turn-1',
+    speaker: 'learner',
+    startedAtMs: 0,
+    endedAtMs: 1000,
+    detectedLanguage: 'de',
+    liveTranscript: 'Eine Kugel Schokolade, bitte.',
+    evaluationTranscript: null,
+    audioReferenceId: null,
+    metadata: {},
+  });
+  return session;
+}
+
+function criterionEvent(id: string, criterionId: string): SessionEvent {
+  return {
+    id,
+    type: 'task_criterion_completed',
+    turnId: 'turn-1',
+    payload: { criterionId, confidence: 0.95, evidenceTurnIds: ['turn-1'] },
+    createdAt: new Date('2026-08-19T10:00:02Z'),
+  };
+}
+
+describe('Session', () => {
+  it('suppresses duplicate event and criterion completion', () => {
+    const session = activeSession();
+    expect(
+      session.ingestEvent(
+        criterionEvent('event-1', '20000000-0000-4000-8000-000000000001'),
+      ).inserted,
+    ).toBe(true);
+    expect(
+      session.ingestEvent(
+        criterionEvent('event-1', '20000000-0000-4000-8000-000000000001'),
+      ).inserted,
+    ).toBe(false);
+    expect(
+      session.ingestEvent(
+        criterionEvent('event-2', '20000000-0000-4000-8000-000000000001'),
+      ).inserted,
+    ).toBe(false);
+    expect(session.snapshot.events).toHaveLength(1);
+  });
+
+  it('computes completed only when every required criterion has evidence', () => {
+    const session = activeSession();
+    for (const [index, criterion] of orderIceCreamEnDe.criteria.entries()) {
+      session.ingestEvent(criterionEvent(`event-${index}`, criterion.id));
+    }
+    session.end('natural', new Date('2026-08-19T10:05:00Z'));
+    expect(session.snapshot.taskOutcome).toBe('completed');
+    expect(session.snapshot.status).toBe('awaiting_evaluation');
+  });
+
+  it('computes a partial outcome when some required criteria have evidence', () => {
+    const session = activeSession();
+    session.ingestEvent(
+      criterionEvent('event-1', '20000000-0000-4000-8000-000000000001'),
+    );
+    session.end('natural', new Date('2026-08-19T10:05:00Z'));
+    expect(session.snapshot.taskOutcome).toBe('partially_completed');
+  });
+
+  it('uses explicit exit and time-limit outcomes independently of criteria', () => {
+    const abandoned = activeSession();
+    abandoned.end('learner_exit', new Date('2026-08-19T10:05:00Z'));
+    expect(abandoned.snapshot.taskOutcome).toBe('abandoned');
+
+    const timedOut = activeSession();
+    timedOut.end('time_limit', new Date('2026-08-19T10:05:00Z'));
+    expect(timedOut.snapshot.taskOutcome).toBe('timed_out');
+  });
+
+  it('rejects events outside the active state', () => {
+    const session = activeSession();
+    session.end('natural', new Date('2026-08-19T10:05:00Z'));
+    expect(() =>
+      session.ingestEvent(
+        criterionEvent('event-1', '20000000-0000-4000-8000-000000000001'),
+      ),
+    ).toThrow(/Expected session status active/);
+  });
+});

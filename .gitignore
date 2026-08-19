@@ -1,1 +1,17 @@
 .venv
+.DS_Store
+.env
+.env.*
+!.env.example
+.expo/
+.idea/
+.next/
+.turbo/
+coverage/
+dist/
+node_modules/
+playwright-report/
+test-results/
+*.tsbuildinfo
+apps/mobile/android/
+apps/mobile/ios/

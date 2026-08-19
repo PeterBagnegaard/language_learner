@@ -1,0 +1,64 @@
+# Language Learner
+
+An evidence-based spoken language-learning product. Product behavior is defined in `PRODUCT.md`; system boundaries are defined in `ARCHITECTURE.md`.
+
+## Current status
+
+Phase 0 realtime acceptance passed on web, iOS, and Android. Phase 1 domain-foundation work is underway: pure Learner, Task, TaskCriterion, Session, Turn, and SessionEvent rules, initial relational migrations, and a provider-free English-to-German roleplay fixture are present. The API adapter is currently in-memory while the PostgreSQL repository adapter is completed.
+
+## Prerequisites
+
+- Node.js 24 LTS
+- pnpm 10.17.1 through Corepack
+- An OpenAI API key with Realtime access
+- Xcode or Android Studio plus an Expo development build for mobile validation
+- Docker-compatible container tooling for the local PostgreSQL and MinIO services
+
+## Setup
+
+```sh
+corepack enable
+pnpm install
+cp .env.example .env
+pnpm dev
+```
+
+Start local infrastructure separately:
+
+```sh
+docker-compose -f infrastructure/compose.yaml up -d
+```
+
+The API reads configuration from the process environment. For local spike work, set `AUTH_MODE=development`; production rejects that mode. Clerk configuration is required when `AUTH_MODE=clerk`.
+
+Web runs at `http://localhost:3000` and the API at `http://localhost:3001`. A physical mobile device must use the development machine's LAN address in `EXPO_PUBLIC_API_URL`.
+
+## Mobile spike
+
+The mobile spike uses native WebRTC and cannot run in Expo Go.
+
+```sh
+pnpm --filter @language-learner/mobile native:prebuild
+pnpm --filter @language-learner/mobile ios
+# or
+pnpm --filter @language-learner/mobile android
+```
+
+Follow [docs/REALTIME_SPIKE.md](docs/REALTIME_SPIKE.md) for the acceptance procedure and evidence status.
+
+## Phase 1 foundation
+
+The initial SQL migrations are in `packages/database/migrations/`. Backend-owned product rules live in `packages/backend/`; clients must not reimplement them. The first seeded task uses English (`en`) as L1 and German (`de`) as L2, while language fields remain generic BCP 47 tags.
+
+### DBeaver connection
+
+Connect DBeaver's PostgreSQL driver directly to the host port exposed by the development container:
+
+- Host: `localhost`
+- Port: `5432`
+- Database: `language_learner`
+- Username: `language_learner`
+- Password: `local-development-only`
+- SSL: disabled for local development
+
+MinIO is available at `http://localhost:9000`, with its local console at `http://localhost:9001`.
