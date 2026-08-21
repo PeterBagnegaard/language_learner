@@ -2,9 +2,11 @@
 .next
 .turbo
 apps/web/next-env.d.ts
+apps/api/openapi.json
 ARCHITECTURE.md
 coverage
 dist
 node_modules
 pnpm-lock.yaml
 PRODUCT.md
+packages/api-client/src/generated

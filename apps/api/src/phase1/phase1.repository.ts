@@ -1,0 +1,399 @@
+import {
+  DomainError,
+  Session,
+  sessionEventSchema,
+  type LearnerProfile,
+  type RoleplayTask,
+  type SessionEvent,
+  type SessionState,
+  type TaskSnapshot,
+  type Turn,
+} from '@language-learner/backend';
+import {
+  appUsers,
+  type Database,
+  DatabaseConnection,
+  learners,
+  sessionEvents,
+  sessions,
+  taskCriteria,
+  tasks,
+  turns,
+} from '@language-learner/database';
+import { and, asc, eq, type ExtractTablesWithRelations } from 'drizzle-orm';
+import type { PgTransaction } from 'drizzle-orm/pg-core';
+import type { PostgresJsQueryResultHKT } from 'drizzle-orm/postgres-js';
+
+type DatabaseSchema = typeof import('@language-learner/database');
+type Transaction = PgTransaction<
+  PostgresJsQueryResultHKT,
+  DatabaseSchema,
+  ExtractTablesWithRelations<DatabaseSchema>
+>;
+type Executor = Database | Transaction;
+
+export class Phase1Repository {
+  constructor(private readonly connection: DatabaseConnection) {}
+
+  async getLearner(externalSubject: string): Promise<LearnerProfile | null> {
+    const [row] = await this.connection.database
+      .select({
+        id: learners.id,
+        ownerUserId: learners.ownerUserId,
+        primaryLanguage: learners.primaryLanguage,
+        targetLanguage: learners.targetLanguage,
+        approximateLevel: learners.approximateLevel,
+        tutorSpeechSpeed: learners.tutorSpeechSpeed,
+        correctionPreference: learners.correctionPreference,
+      })
+      .from(learners)
+      .innerJoin(appUsers, eq(appUsers.id, learners.ownerUserId))
+      .where(eq(appUsers.externalSubject, externalSubject))
+      .limit(1);
+    return row ? this.toLearner(row) : null;
+  }
+
+  async upsertLearner(
+    externalSubject: string,
+    profile: Omit<LearnerProfile, 'id' | 'ownerUserId'>,
+  ): Promise<LearnerProfile> {
+    return this.connection.database.transaction(async (transaction) => {
+      const [user] = await transaction
+        .insert(appUsers)
+        .values({ externalSubject })
+        .onConflictDoUpdate({
+          target: appUsers.externalSubject,
+          set: { externalSubject },
+        })
+        .returning({ id: appUsers.id });
+      if (!user) throw new Error('Failed to resolve application user');
+
+      const [row] = await transaction
+        .insert(learners)
+        .values({ ownerUserId: user.id, ...profile })
+        .onConflictDoUpdate({
+          target: learners.ownerUserId,
+          set: { ...profile, updatedAt: new Date() },
+        })
+        .returning({
+          id: learners.id,
+          ownerUserId: learners.ownerUserId,
+          primaryLanguage: learners.primaryLanguage,
+          targetLanguage: learners.targetLanguage,
+          approximateLevel: learners.approximateLevel,
+          tutorSpeechSpeed: learners.tutorSpeechSpeed,
+          correctionPreference: learners.correctionPreference,
+        });
+      if (!row) throw new Error('Failed to persist learner profile');
+      return this.toLearner(row);
+    });
+  }
+
+  async listTasks(): Promise<RoleplayTask[]> {
+    return this.loadTasks(this.connection.database);
+  }
+
+  async getTask(taskId: string): Promise<RoleplayTask | null> {
+    const loaded = await this.loadTasks(this.connection.database, taskId);
+    return loaded[0] ?? null;
+  }
+
+  async insertSession(
+    session: SessionState,
+    idempotencyKey: string | null,
+  ): Promise<Session> {
+    return this.connection.database.transaction(async (transaction) => {
+      const inserted = await transaction
+        .insert(sessions)
+        .values({
+          id: session.id,
+          learnerId: session.learnerId,
+          ownerUserId: session.ownerUserId,
+          taskId: session.task.id,
+          taskSnapshot: session.task,
+          status: session.status,
+          version: session.version,
+          idempotencyKey,
+          startedAt: session.startedAt,
+          endedAt: session.endedAt,
+          outcome: session.taskOutcome,
+        })
+        .onConflictDoNothing()
+        .returning({ id: sessions.id });
+      if (inserted.length === 1) return Session.restore(session);
+      if (!idempotencyKey) {
+        throw new DomainError('conflict', 'Session could not be created');
+      }
+
+      const existing = await this.loadOwnedSessionByIdempotencyKey(
+        transaction,
+        session.ownerUserId,
+        idempotencyKey,
+      );
+      if (!existing) {
+        throw new DomainError('conflict', 'Session could not be created');
+      }
+      return existing;
+    });
+  }
+
+  async getOwnedSession(
+    externalSubject: string,
+    sessionId: string,
+  ): Promise<Session> {
+    return this.loadOwnedSession(
+      this.connection.database,
+      externalSubject,
+      sessionId,
+      false,
+    );
+  }
+
+  async mutateOwnedSession<T>(
+    externalSubject: string,
+    sessionId: string,
+    operation: (session: Session) => T,
+  ): Promise<T> {
+    return this.connection.database.transaction(async (transaction) => {
+      const session = await this.loadOwnedSession(
+        transaction,
+        externalSubject,
+        sessionId,
+        true,
+      );
+      const before = session.snapshot;
+      const result = operation(session);
+      const after = session.snapshot;
+      if (after.version === before.version) return result;
+
+      const previousTurnIds = new Set(before.turns.map(({ id }) => id));
+      const newTurns = after.turns.filter(({ id }) => !previousTurnIds.has(id));
+      if (newTurns.length > 0) {
+        await transaction.insert(turns).values(
+          newTurns.map((turn) => ({
+            ...turn,
+            sessionId: after.id,
+          })),
+        );
+      }
+
+      const previousEventIds = new Set(before.events.map(({ id }) => id));
+      const newEvents = after.events.filter(
+        ({ id }) => !previousEventIds.has(id),
+      );
+      if (newEvents.length > 0) {
+        await transaction.insert(sessionEvents).values(
+          newEvents.map((event) => ({
+            sessionId: after.id,
+            clientEventId: event.id,
+            turnId: event.turnId,
+            type: event.type,
+            criterionId:
+              event.type === 'task_criterion_completed'
+                ? String(event.payload.criterionId)
+                : null,
+            confidence:
+              event.type === 'task_criterion_completed'
+                ? Number(event.payload.confidence)
+                : null,
+            payload: { ...event.payload },
+            createdAt: event.createdAt,
+          })),
+        );
+      }
+
+      const updated = await transaction
+        .update(sessions)
+        .set({
+          status: after.status,
+          version: after.version,
+          startedAt: after.startedAt,
+          endedAt: after.endedAt,
+          outcome: after.taskOutcome,
+        })
+        .where(
+          and(eq(sessions.id, after.id), eq(sessions.version, before.version)),
+        )
+        .returning({ id: sessions.id });
+      if (updated.length !== 1) {
+        throw new DomainError(
+          'conflict',
+          'Session changed while the command was being processed',
+        );
+      }
+
+      return result;
+    });
+  }
+
+  private async loadTasks(
+    executor: Executor,
+    taskId?: string,
+  ): Promise<RoleplayTask[]> {
+    const rows = await executor
+      .select({ task: tasks, criterion: taskCriteria })
+      .from(tasks)
+      .leftJoin(taskCriteria, eq(taskCriteria.taskId, tasks.id))
+      .where(
+        taskId
+          ? and(eq(tasks.published, true), eq(tasks.id, taskId))
+          : eq(tasks.published, true),
+      )
+      .orderBy(asc(tasks.id), asc(taskCriteria.position));
+    const grouped = new Map<string, RoleplayTask>();
+    for (const { task, criterion } of rows) {
+      if (task.type !== 'roleplay') continue;
+      let result = grouped.get(task.id);
+      if (!result) {
+        result = {
+          id: task.id,
+          version: task.version,
+          type: task.type,
+          title: task.title,
+          primaryLanguage: task.primaryLanguage,
+          targetLanguage: task.targetLanguage,
+          approximateLevel: task.approximateLevel,
+          learnerRole: task.learnerRole,
+          tutorRole: task.tutorRole,
+          objective: task.objective,
+          criteria: [],
+          targetConcepts: task.targetConcepts,
+          published: task.published,
+        };
+        grouped.set(task.id, result);
+      }
+      if (criterion) {
+        (result.criteria as Array<(typeof result.criteria)[number]>).push({
+          id: criterion.id,
+          key: criterion.key,
+          description: criterion.description,
+          required: criterion.required,
+          position: criterion.position,
+        });
+      }
+    }
+    return [...grouped.values()];
+  }
+
+  private async loadOwnedSession(
+    executor: Executor,
+    externalSubject: string,
+    sessionId: string,
+    lock: boolean,
+  ): Promise<Session> {
+    const query = executor
+      .select({ session: sessions })
+      .from(sessions)
+      .innerJoin(appUsers, eq(appUsers.id, sessions.ownerUserId))
+      .where(
+        and(
+          eq(sessions.id, sessionId),
+          eq(appUsers.externalSubject, externalSubject),
+        ),
+      )
+      .limit(1);
+    const sessionRows = lock ? await query.for('update') : await query;
+    const row = sessionRows[0]?.session;
+    if (!row) throw new DomainError('not_found', 'Session not found');
+
+    const persistedTurns = await executor
+      .select()
+      .from(turns)
+      .where(eq(turns.sessionId, row.id))
+      .orderBy(asc(turns.startedAtMs), asc(turns.createdAt));
+    const persistedEvents = await executor
+      .select()
+      .from(sessionEvents)
+      .where(eq(sessionEvents.sessionId, row.id))
+      .orderBy(asc(sessionEvents.createdAt));
+    const mappedTurns: Turn[] = persistedTurns.map((turn) => ({
+      id: turn.id,
+      speaker: turn.speaker,
+      startedAtMs: turn.startedAtMs,
+      endedAtMs: turn.endedAtMs,
+      detectedLanguage: turn.detectedLanguage,
+      liveTranscript: turn.liveTranscript,
+      evaluationTranscript: turn.evaluationTranscript,
+      audioReferenceId: turn.audioReferenceId,
+      metadata: turn.metadata,
+    }));
+    const mappedEvents: SessionEvent[] = persistedEvents.map((event) =>
+      sessionEventSchema.parse({
+        id: event.clientEventId,
+        type: event.type,
+        turnId: event.turnId,
+        payload: event.payload,
+        createdAt: event.createdAt,
+      }),
+    );
+
+    return Session.restore({
+      id: row.id,
+      learnerId: row.learnerId,
+      ownerUserId: row.ownerUserId,
+      task: row.taskSnapshot as TaskSnapshot,
+      status: row.status,
+      version: row.version,
+      startedAt: row.startedAt,
+      endedAt: row.endedAt,
+      taskOutcome: row.outcome,
+      turns: mappedTurns,
+      events: mappedEvents,
+      completedCriterionIds: new Set(
+        persistedEvents
+          .filter(
+            (event) =>
+              event.type === 'task_criterion_completed' && event.criterionId,
+          )
+          .map((event) => event.criterionId!),
+      ),
+    });
+  }
+
+  private async loadOwnedSessionByIdempotencyKey(
+    executor: Executor,
+    ownerUserId: string,
+    idempotencyKey: string,
+  ): Promise<Session | null> {
+    const [row] = await executor
+      .select({ id: sessions.id })
+      .from(sessions)
+      .where(
+        and(
+          eq(sessions.ownerUserId, ownerUserId),
+          eq(sessions.idempotencyKey, idempotencyKey),
+        ),
+      )
+      .limit(1);
+    if (!row) return null;
+
+    const [subject] = await executor
+      .select({ externalSubject: appUsers.externalSubject })
+      .from(appUsers)
+      .where(eq(appUsers.id, ownerUserId))
+      .limit(1);
+    if (!subject) return null;
+    return this.loadOwnedSession(
+      executor,
+      subject.externalSubject,
+      row.id,
+      false,
+    );
+  }
+
+  private toLearner(row: {
+    id: string;
+    ownerUserId: string;
+    primaryLanguage: string;
+    targetLanguage: string;
+    approximateLevel: LearnerProfile['approximateLevel'];
+    tutorSpeechSpeed: LearnerProfile['tutorSpeechSpeed'];
+    correctionPreference: string;
+  }): LearnerProfile {
+    return {
+      ...row,
+      correctionPreference:
+        row.correctionPreference as LearnerProfile['correctionPreference'],
+    };
+  }
+}

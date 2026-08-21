@@ -6,16 +6,19 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "check": "tsc --noEmit",
+    "generate:openapi": "tsx src/openapi/generate.ts",
     "dev": "tsx watch src/main.ts",
     "start": "node dist/main.js",
     "test": "vitest run"
   },
   "dependencies": {
-    "@language-learner/backend": "workspace:*",
     "@clerk/backend": "3.16.6",
+    "@language-learner/backend": "workspace:*",
+    "@language-learner/database": "workspace:*",
     "@nestjs/common": "11.1.6",
     "@nestjs/core": "11.1.6",
     "@nestjs/platform-fastify": "11.1.6",
+    "drizzle-orm": "0.44.5",
     "dotenv": "17.2.2",
     "fastify": "5.4.0",
     "reflect-metadata": "0.2.2",
@@ -23,6 +26,7 @@
     "zod": "4.1.5"
   },
   "devDependencies": {
+    "@asteasolutions/zod-to-openapi": "9.1.0",
     "@types/node": "24.3.0",
     "tsx": "4.20.5",
     "typescript": "5.9.2",

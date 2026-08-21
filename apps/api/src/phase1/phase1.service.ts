@@ -1,60 +1,61 @@
 import {
   createLearnerProfile,
   DomainError,
-  orderIceCreamEnDe,
   Session,
   snapshotTask,
   type LearnerProfile,
-  type RoleplayTask,
   type SessionEvent,
   type Turn,
 } from '@language-learner/backend';
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
+import { Phase1Repository } from './phase1.repository.js';
 
 @Injectable()
 export class Phase1Service {
-  private readonly users = new Map<string, string>();
-  private readonly learners = new Map<string, LearnerProfile>();
-  private readonly tasks = new Map<string, RoleplayTask>([
-    [orderIceCreamEnDe.id, orderIceCreamEnDe],
-  ]);
-  private readonly sessions = new Map<string, Session>();
+  constructor(
+    @Inject(Phase1Repository) private readonly repository: Phase1Repository,
+  ) {}
 
-  getLearner(externalSubject: string): LearnerProfile | null {
-    return this.learners.get(this.userId(externalSubject)) ?? null;
+  getLearner(externalSubject: string) {
+    return this.repository.getLearner(externalSubject);
   }
 
-  updateLearner(
+  async updateLearner(
     externalSubject: string,
     patch: Omit<LearnerProfile, 'id' | 'ownerUserId'>,
-  ): LearnerProfile {
-    const ownerUserId = this.userId(externalSubject);
-    const existing = this.learners.get(ownerUserId);
-    const profile = createLearnerProfile({
-      id: existing?.id ?? randomUUID(),
-      ownerUserId,
+  ) {
+    const validated = createLearnerProfile({
+      id: randomUUID(),
+      ownerUserId: randomUUID(),
       ...patch,
     });
-    this.learners.set(ownerUserId, profile);
-    return profile;
+    return this.repository.upsertLearner(externalSubject, {
+      primaryLanguage: validated.primaryLanguage,
+      targetLanguage: validated.targetLanguage,
+      approximateLevel: validated.approximateLevel,
+      tutorSpeechSpeed: validated.tutorSpeechSpeed,
+      correctionPreference: validated.correctionPreference,
+    });
   }
 
-  listTasks(): RoleplayTask[] {
-    return [...this.tasks.values()].filter(({ published }) => published);
+  listTasks() {
+    return this.repository.listTasks();
   }
 
-  getTask(taskId: string): RoleplayTask | null {
-    const task = this.tasks.get(taskId);
-    return task?.published ? task : null;
+  getTask(taskId: string) {
+    return this.repository.getTask(taskId);
   }
 
-  createSession(externalSubject: string, taskId: string) {
-    const ownerUserId = this.userId(externalSubject);
-    const learner = this.learners.get(ownerUserId);
+  async createSession(
+    externalSubject: string,
+    taskId: string,
+    idempotencyKey: string | null = null,
+  ) {
+    const learner = await this.repository.getLearner(externalSubject);
     if (!learner)
       throw new DomainError('not_found', 'Learner profile not found');
-    const task = this.getTask(taskId);
+    const task = await this.repository.getTask(taskId);
     if (!task) throw new DomainError('not_found', 'Task not found');
     if (
       task.primaryLanguage !== learner.primaryLanguage ||
@@ -68,31 +69,55 @@ export class Phase1Service {
     const session = Session.create({
       id: randomUUID(),
       learnerId: learner.id,
-      ownerUserId,
+      ownerUserId: learner.ownerUserId,
       task: snapshotTask(task),
     });
-    this.sessions.set(session.snapshot.id, session);
-    return session.snapshot;
+    return (
+      await this.repository.insertSession(session.snapshot, idempotencyKey)
+    ).snapshot;
   }
 
-  getSession(externalSubject: string, sessionId: string) {
-    return this.ownedSession(externalSubject, sessionId).snapshot;
+  async getSession(externalSubject: string, sessionId: string) {
+    return (await this.repository.getOwnedSession(externalSubject, sessionId))
+      .snapshot;
+  }
+
+  async getTurns(externalSubject: string, sessionId: string) {
+    return (await this.getSession(externalSubject, sessionId)).turns;
+  }
+
+  async getEvents(externalSubject: string, sessionId: string) {
+    return (await this.getSession(externalSubject, sessionId)).events;
   }
 
   activateSession(externalSubject: string, sessionId: string) {
-    const session = this.ownedSession(externalSubject, sessionId);
-    session.activate(new Date());
-    return session.snapshot;
+    return this.repository.mutateOwnedSession(
+      externalSubject,
+      sessionId,
+      (session) => {
+        session.activate(new Date());
+        return session.snapshot;
+      },
+    );
   }
 
   addTurn(externalSubject: string, sessionId: string, turn: Turn) {
-    const session = this.ownedSession(externalSubject, sessionId);
-    session.addTurn(turn);
-    return session.snapshot;
+    return this.repository.mutateOwnedSession(
+      externalSubject,
+      sessionId,
+      (session) => {
+        session.addTurn(turn);
+        return session.snapshot;
+      },
+    );
   }
 
   ingestEvent(externalSubject: string, sessionId: string, event: SessionEvent) {
-    return this.ownedSession(externalSubject, sessionId).ingestEvent(event);
+    return this.repository.mutateOwnedSession(
+      externalSubject,
+      sessionId,
+      (session) => session.ingestEvent(event),
+    );
   }
 
   endSession(
@@ -100,25 +125,13 @@ export class Phase1Service {
     sessionId: string,
     reason: 'natural' | 'learner_exit' | 'time_limit' | 'failure',
   ) {
-    const session = this.ownedSession(externalSubject, sessionId);
-    session.end(reason, new Date());
-    return session.snapshot;
-  }
-
-  private userId(externalSubject: string): string {
-    const existing = this.users.get(externalSubject);
-    if (existing) return existing;
-    const id = randomUUID();
-    this.users.set(externalSubject, id);
-    return id;
-  }
-
-  private ownedSession(externalSubject: string, sessionId: string): Session {
-    const session = this.sessions.get(sessionId);
-    const ownerUserId = this.userId(externalSubject);
-    if (!session || session.snapshot.ownerUserId !== ownerUserId) {
-      throw new DomainError('not_found', 'Session not found');
-    }
-    return session;
+    return this.repository.mutateOwnedSession(
+      externalSubject,
+      sessionId,
+      (session) => {
+        session.end(reason, new Date());
+        return session.snapshot;
+      },
+    );
   }
 }

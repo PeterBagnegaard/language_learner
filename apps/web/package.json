@@ -9,6 +9,7 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
+    "@language-learner/api-client": "workspace:*",
     "@language-learner/openai-realtime": "workspace:*",
     "next": "16.3.1",
     "react": "19.2.8",

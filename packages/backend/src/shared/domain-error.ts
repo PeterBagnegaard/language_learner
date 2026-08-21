@@ -1,4 +1,5 @@
 export type DomainErrorCode =
+  | 'conflict'
   | 'invalid_command'
   | 'invalid_state'
   | 'not_found'

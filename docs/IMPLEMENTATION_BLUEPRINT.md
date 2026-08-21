@@ -4,6 +4,8 @@ Status: approved for initial implementation
 Sources: `PRODUCT.md` and `ARCHITECTURE.md`  
 Scope: implementation planning only; no application behavior is implemented here.
 
+Implementation progress: Phase 0 and Phase 1 completed; Phase 2 is next (2026-08-20).
+
 ## 1. Constraints Carried Forward
 
 - The backend is a modular monolith. Its modules are logical boundaries, not independently deployed microservices.

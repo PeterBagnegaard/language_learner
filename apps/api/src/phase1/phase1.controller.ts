@@ -1,9 +1,16 @@
-import { DomainError } from '@language-learner/backend';
+import {
+  DomainError,
+  sessionEventSchema,
+  type SessionState,
+} from '@language-learner/backend';
 import {
   BadRequestException,
   Body,
   Controller,
+  ConflictException,
   Get,
+  Headers,
+  Inject,
   NotFoundException,
   Param,
   Patch,
@@ -14,58 +21,25 @@ import {
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { AuthGuard } from '../auth/auth.guard.js';
+import {
+  createSessionInputSchema,
+  endSessionInputSchema,
+  idempotencyKeySchema,
+  learnerInputSchema,
+  sessionEventInputSchema,
+  turnInputSchema,
+  uuidPathParameterSchema,
+} from './phase1.contracts.js';
 import { Phase1Service } from './phase1.service.js';
-
-const learnerSchema = z.object({
-  primaryLanguage: z.string().min(2).max(35),
-  targetLanguage: z.string().min(2).max(35),
-  approximateLevel: z.enum([
-    'beginner',
-    'elementary',
-    'intermediate',
-    'upper_intermediate',
-    'advanced',
-  ]),
-  tutorSpeechSpeed: z.enum(['slow', 'normal']),
-  correctionPreference: z.enum(['minimal', 'balanced', 'frequent']),
-});
-const createSessionSchema = z.object({ taskId: z.string().uuid() });
-const turnSchema = z.object({
-  id: z.string().uuid(),
-  speaker: z.enum(['learner', 'tutor']),
-  startedAtMs: z.number().int().nonnegative(),
-  endedAtMs: z.number().int().nonnegative(),
-  detectedLanguage: z.string().max(35).nullable(),
-  liveTranscript: z.string().max(20_000),
-  evaluationTranscript: z.string().max(20_000).nullable().default(null),
-  audioReferenceId: z.string().uuid().nullable().default(null),
-  metadata: z.record(z.string(), z.unknown()).default({}),
-});
-const eventSchema = z.object({
-  clientEventId: z.string().uuid(),
-  type: z.enum([
-    'hint_used',
-    'learning_candidate',
-    'task_criterion_completed',
-    'user_saved_vocabulary',
-    'task_completion_requested',
-    'language_switch',
-  ]),
-  turnId: z.string().uuid().nullable().default(null),
-  payload: z.record(z.string(), z.unknown()),
-});
-const endSchema = z.object({
-  reason: z.enum(['natural', 'learner_exit', 'time_limit', 'failure']),
-});
 
 @Controller('v1')
 @UseGuards(AuthGuard)
 export class Phase1Controller {
-  constructor(private readonly phase1: Phase1Service) {}
+  constructor(@Inject(Phase1Service) private readonly phase1: Phase1Service) {}
 
   @Get('me/learner-profile')
-  learner(@Req() request: FastifyRequest) {
-    const learner = this.phase1.getLearner(this.subject(request));
+  async learner(@Req() request: FastifyRequest) {
+    const learner = await this.phase1.getLearner(this.subject(request));
     if (!learner) throw new NotFoundException('Learner profile not found');
     return learner;
   }
@@ -75,28 +49,40 @@ export class Phase1Controller {
     return this.call(() =>
       this.phase1.updateLearner(
         this.subject(request),
-        learnerSchema.parse(body),
+        learnerInputSchema.parse(body),
       ),
     );
   }
 
   @Get('tasks')
-  tasks() {
-    return { items: this.phase1.listTasks() };
+  async tasks() {
+    return { items: await this.phase1.listTasks() };
   }
 
   @Get('tasks/:taskId')
-  task(@Param('taskId') taskId: string) {
-    const task = this.phase1.getTask(taskId);
+  async task(@Param('taskId') taskId: string) {
+    const task = await this.phase1.getTask(
+      uuidPathParameterSchema.parse(taskId),
+    );
     if (!task) throw new NotFoundException('Task not found');
     return task;
   }
 
   @Post('sessions')
-  createSession(@Body() body: unknown, @Req() request: FastifyRequest) {
-    return this.call(() => {
-      const command = createSessionSchema.parse(body);
-      return this.phase1.createSession(this.subject(request), command.taskId);
+  createSession(
+    @Body() body: unknown,
+    @Headers('idempotency-key') idempotencyKey: string | undefined,
+    @Req() request: FastifyRequest,
+  ) {
+    return this.call(async () => {
+      const command = createSessionInputSchema.parse(body);
+      return this.sessionResponse(
+        await this.phase1.createSession(
+          this.subject(request),
+          command.taskId,
+          idempotencyKey ? idempotencyKeySchema.parse(idempotencyKey) : null,
+        ),
+      );
     });
   }
 
@@ -105,9 +91,37 @@ export class Phase1Controller {
     @Param('sessionId') sessionId: string,
     @Req() request: FastifyRequest,
   ) {
-    return this.call(() =>
-      this.phase1.getSession(this.subject(request), sessionId),
+    return this.call(async () =>
+      this.sessionResponse(
+        await this.phase1.getSession(
+          this.subject(request),
+          uuidPathParameterSchema.parse(sessionId),
+        ),
+      ),
     );
+  }
+
+  @Get('sessions/:sessionId/turns')
+  turns(@Param('sessionId') sessionId: string, @Req() request: FastifyRequest) {
+    return this.call(async () => ({
+      items: await this.phase1.getTurns(
+        this.subject(request),
+        uuidPathParameterSchema.parse(sessionId),
+      ),
+    }));
+  }
+
+  @Get('sessions/:sessionId/events')
+  events(
+    @Param('sessionId') sessionId: string,
+    @Req() request: FastifyRequest,
+  ) {
+    return this.call(async () => ({
+      items: await this.phase1.getEvents(
+        this.subject(request),
+        uuidPathParameterSchema.parse(sessionId),
+      ),
+    }));
   }
 
   @Post('sessions/:sessionId/activate')
@@ -115,8 +129,13 @@ export class Phase1Controller {
     @Param('sessionId') sessionId: string,
     @Req() request: FastifyRequest,
   ) {
-    return this.call(() =>
-      this.phase1.activateSession(this.subject(request), sessionId),
+    return this.call(async () =>
+      this.sessionResponse(
+        await this.phase1.activateSession(
+          this.subject(request),
+          uuidPathParameterSchema.parse(sessionId),
+        ),
+      ),
     );
   }
 
@@ -126,11 +145,13 @@ export class Phase1Controller {
     @Body() body: unknown,
     @Req() request: FastifyRequest,
   ) {
-    return this.call(() =>
-      this.phase1.addTurn(
-        this.subject(request),
-        sessionId,
-        turnSchema.parse(body),
+    return this.call(async () =>
+      this.sessionResponse(
+        await this.phase1.addTurn(
+          this.subject(request),
+          uuidPathParameterSchema.parse(sessionId),
+          turnInputSchema.parse(body),
+        ),
       ),
     );
   }
@@ -142,14 +163,18 @@ export class Phase1Controller {
     @Req() request: FastifyRequest,
   ) {
     return this.call(() => {
-      const event = eventSchema.parse(body);
-      return this.phase1.ingestEvent(this.subject(request), sessionId, {
-        id: event.clientEventId,
-        type: event.type,
-        turnId: event.turnId,
-        payload: event.payload,
-        createdAt: new Date(),
-      });
+      const event = sessionEventInputSchema.parse(body);
+      return this.phase1.ingestEvent(
+        this.subject(request),
+        uuidPathParameterSchema.parse(sessionId),
+        sessionEventSchema.parse({
+          id: event.clientEventId,
+          type: event.type,
+          turnId: event.turnId,
+          payload: event.payload,
+          createdAt: new Date(),
+        }),
+      );
     });
   }
 
@@ -159,12 +184,14 @@ export class Phase1Controller {
     @Body() body: unknown,
     @Req() request: FastifyRequest,
   ) {
-    return this.call(() => {
-      const command = endSchema.parse(body);
-      return this.phase1.endSession(
-        this.subject(request),
-        sessionId,
-        command.reason,
+    return this.call(async () => {
+      const command = endSessionInputSchema.parse(body);
+      return this.sessionResponse(
+        await this.phase1.endSession(
+          this.subject(request),
+          uuidPathParameterSchema.parse(sessionId),
+          command.reason,
+        ),
       );
     });
   }
@@ -173,14 +200,24 @@ export class Phase1Controller {
     return request.authenticatedPrincipal!.externalSubject;
   }
 
-  private call<T>(operation: () => T): T {
+  private sessionResponse(session: SessionState) {
+    return {
+      ...session,
+      completedCriterionIds: [...session.completedCriterionIds],
+    };
+  }
+
+  private async call<T>(operation: () => T | Promise<T>): Promise<T> {
     try {
-      return operation();
+      return await operation();
     } catch (error) {
       if (error instanceof z.ZodError) {
         throw new BadRequestException(error.flatten());
       }
       if (error instanceof DomainError) {
+        if (error.code === 'conflict') {
+          throw new ConflictException(error.message);
+        }
         if (error.code === 'not_found' || error.code === 'not_owned') {
           throw new NotFoundException(error.message);
         }

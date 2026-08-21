@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { orderIceCreamEnDe } from '../task/fixtures.js';
 import { snapshotTask } from '../task/task.js';
-import { Session, type SessionEvent } from './session.js';
+import type { SessionEvent } from './session-event.js';
+import { Session } from './session.js';
 
 function activeSession(): Session {
   const session = Session.create({
@@ -25,7 +26,10 @@ function activeSession(): Session {
   return session;
 }
 
-function criterionEvent(id: string, criterionId: string): SessionEvent {
+function criterionEvent(
+  id: string,
+  criterionId: string,
+): Extract<SessionEvent, { type: 'task_criterion_completed' }> {
   return {
     id,
     type: 'task_criterion_completed',
@@ -93,5 +97,19 @@ describe('Session', () => {
         criterionEvent('event-1', '20000000-0000-4000-8000-000000000001'),
       ),
     ).toThrow(/Expected session status active/);
+  });
+
+  it('rejects criterion evidence that references an unknown turn', () => {
+    const session = activeSession();
+    expect(() =>
+      session.ingestEvent({
+        ...criterionEvent('event-1', '20000000-0000-4000-8000-000000000001'),
+        payload: {
+          criterionId: '20000000-0000-4000-8000-000000000001',
+          confidence: 0.95,
+          evidenceTurnIds: ['missing-turn'],
+        },
+      }),
+    ).toThrow(/evidence turn does not exist/);
   });
 });

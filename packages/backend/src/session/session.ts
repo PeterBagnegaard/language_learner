@@ -1,5 +1,6 @@
 import { DomainError } from '../shared/domain-error.js';
 import type { TaskSnapshot } from '../task/task.js';
+import type { SessionEvent } from './session-event.js';
 
 export const sessionStatuses = [
   'created',
@@ -21,16 +22,6 @@ export const taskOutcomes = [
 ] as const;
 export type TaskOutcome = (typeof taskOutcomes)[number];
 
-export const sessionEventTypes = [
-  'hint_used',
-  'learning_candidate',
-  'task_criterion_completed',
-  'user_saved_vocabulary',
-  'task_completion_requested',
-  'language_switch',
-] as const;
-export type SessionEventType = (typeof sessionEventTypes)[number];
-
 export type Turn = {
   id: string;
   speaker: 'learner' | 'tutor';
@@ -41,14 +32,6 @@ export type Turn = {
   evaluationTranscript: string | null;
   audioReferenceId: string | null;
   metadata: Readonly<Record<string, unknown>>;
-};
-
-export type SessionEvent = {
-  id: string;
-  type: SessionEventType;
-  turnId: string | null;
-  payload: Readonly<Record<string, unknown>>;
-  createdAt: Date;
 };
 
 export type SessionState = {
@@ -87,6 +70,19 @@ export class Session {
       turns: [],
       events: [],
       completedCriterionIds: new Set(),
+    });
+  }
+
+  static restore(state: SessionState): Session {
+    return new Session({
+      ...state,
+      task: {
+        ...state.task,
+        criteria: state.task.criteria.map((criterion) => ({ ...criterion })),
+      },
+      turns: state.turns.map((turn) => ({ ...turn })),
+      events: state.events.map((event) => ({ ...event })),
+      completedCriterionIds: new Set(state.completedCriterionIds),
     });
   }
 
@@ -140,6 +136,7 @@ export class Session {
           'Criterion does not belong to the session task',
         );
       }
+      this.requireEvidenceTurns(event.payload.evidenceTurnIds);
       if (this.state.completedCriterionIds.has(criterionId)) {
         return { inserted: false };
       }
@@ -152,8 +149,22 @@ export class Session {
       return { inserted: true };
     }
 
+    if (event.type === 'task_completion_requested') {
+      this.requireEvidenceTurns(event.payload.evidenceTurnIds);
+    }
+
     this.update({ events: [...this.state.events, event] });
     return { inserted: true };
+  }
+
+  private requireEvidenceTurns(turnIds: readonly string[]): void {
+    const knownTurnIds = new Set(this.state.turns.map(({ id }) => id));
+    if (turnIds.some((turnId) => !knownTurnIds.has(turnId))) {
+      throw new DomainError(
+        'invalid_command',
+        'Event evidence turn does not exist',
+      );
+    }
   }
 
   end(reason: EndReason, at: Date): void {

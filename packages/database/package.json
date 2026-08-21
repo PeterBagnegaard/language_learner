@@ -4,17 +4,21 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/schema.ts"
+    ".": "./src/index.ts"
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "check": "tsc --noEmit",
+    "migrate": "tsx src/migrate-cli.ts",
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
-    "drizzle-orm": "0.44.5"
+    "drizzle-orm": "0.44.5",
+    "postgres": "3.4.7"
   },
   "devDependencies": {
+    "@types/node": "24.3.0",
+    "tsx": "4.20.5",
     "typescript": "5.9.2",
     "vitest": "3.2.4"
   }

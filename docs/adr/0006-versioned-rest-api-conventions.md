@@ -18,4 +18,4 @@ Web and mobile need one backend-owned contract for durable operations. Realtime 
 
 ## Consequences
 
-Clients share generated transport types without sharing backend product rules. The current Phase 1 controller is an initial adapter; OpenAPI generation, the common error filter, cursor helpers, and general idempotency middleware remain required before declaring the Phase 1 API complete.
+Clients share generated transport types without sharing backend product rules. Phase 1 implements a generated OpenAPI client, a common error filter, aggregate-creation idempotency, and idempotent session-event ingestion. Opaque cursor helpers remain deferred until a collection actually requires pagination.

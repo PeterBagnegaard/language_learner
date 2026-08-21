@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Inject,
   NotFoundException,
   Param,
   Post,
@@ -25,7 +26,9 @@ const spikeEventSchema = z.object({
 @UseGuards(AuthGuard)
 export class RealtimeController {
   constructor(
+    @Inject(OpenAIRealtimeProvider)
     private readonly provider: OpenAIRealtimeProvider,
+    @Inject(SpikeSessionService)
     private readonly sessions: SpikeSessionService,
   ) {}
 

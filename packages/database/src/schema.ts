@@ -89,6 +89,10 @@ export const learners = pgTable(
       'learners_languages_differ',
       sql`${table.primaryLanguage} <> ${table.targetLanguage}`,
     ),
+    check(
+      'learners_correction_preference_valid',
+      sql`${table.correctionPreference} IN ('minimal', 'balanced', 'frequent')`,
+    ),
     uniqueIndex('learners_owner_uq').on(table.ownerUserId),
   ],
 );
@@ -114,6 +118,7 @@ export const tasks = pgTable(
       .defaultNow(),
   },
   (table) => [
+    check('tasks_version_positive', sql`${table.version} > 0`),
     uniqueIndex('tasks_stable_key_version_uq').on(
       table.stableKey,
       table.version,
@@ -134,6 +139,7 @@ export const taskCriteria = pgTable(
     position: integer('position').notNull(),
   },
   (table) => [
+    check('task_criteria_position_positive', sql`${table.position} > 0`),
     uniqueIndex('task_criteria_task_key_uq').on(table.taskId, table.key),
     uniqueIndex('task_criteria_task_position_uq').on(
       table.taskId,
@@ -158,6 +164,7 @@ export const sessions = pgTable(
     taskSnapshot: jsonb('task_snapshot').notNull(),
     status: sessionStatus('status').notNull().default('created'),
     version: integer('version').notNull().default(1),
+    idempotencyKey: text('idempotency_key'),
     startedAt: timestamp('started_at', { withTimezone: true }),
     endedAt: timestamp('ended_at', { withTimezone: true }),
     outcome: taskOutcome('task_outcome'),
@@ -165,7 +172,12 @@ export const sessions = pgTable(
       .notNull()
       .defaultNow(),
   },
-  (table) => [check('sessions_version_positive', sql`${table.version} > 0`)],
+  (table) => [
+    check('sessions_version_positive', sql`${table.version} > 0`),
+    uniqueIndex('sessions_owner_idempotency_uq')
+      .on(table.ownerUserId, table.idempotencyKey)
+      .where(sql`${table.idempotencyKey} IS NOT NULL`),
+  ],
 );
 
 export const turns = pgTable(

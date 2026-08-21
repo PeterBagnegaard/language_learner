@@ -1,6 +1,11 @@
 'use client';
 
 import {
+  createClient,
+  listTasks as listTasksRequest,
+  type Task,
+} from '@language-learner/api-client';
+import {
   describeRealtimeEvent,
   getCompletedFunctionCall,
   parseOpenAIRealtimeEvent,
@@ -9,6 +14,7 @@ import {
 import { useCallback, useRef, useState } from 'react';
 
 const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
+const platformClient = createClient({ baseUrl: apiUrl });
 
 type ConnectionStatus =
   | 'idle'
@@ -21,6 +27,8 @@ type ConnectionStatus =
 export default function Home() {
   const [status, setStatus] = useState<ConnectionStatus>('idle');
   const [events, setEvents] = useState<string[]>([]);
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [taskStatus, setTaskStatus] = useState('not loaded');
   const peerRef = useRef<RTCPeerConnection | null>(null);
   const channelRef = useRef<RTCDataChannel | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -33,6 +41,17 @@ export default function Home() {
       `${new Date().toLocaleTimeString()} — ${message}`,
       ...current,
     ]);
+  }, []);
+
+  const loadTasks = useCallback(async () => {
+    setTaskStatus('loading');
+    const { data, error } = await listTasksRequest({ client: platformClient });
+    if (error) {
+      setTaskStatus(`failed: ${error.error.message}`);
+      return;
+    }
+    setTasks(data.items);
+    setTaskStatus(`loaded ${data.items.length}`);
   }, []);
 
   const start = useCallback(async () => {
@@ -199,6 +218,26 @@ export default function Home() {
 
   return (
     <main>
+      <section className="card">
+        <p className="eyebrow">Phase 1</p>
+        <h1>Shared platform contract</h1>
+        <p>
+          This calls the backend task API through the generated OpenAPI client.
+        </p>
+        <div className="controls">
+          <button onClick={() => void loadTasks()}>Load speaking tasks</button>
+          <output>{taskStatus}</output>
+        </div>
+        {tasks.length > 0 ? (
+          <ul>
+            {tasks.map((task) => (
+              <li key={task.id}>
+                {task.title} ({task.primaryLanguage} → {task.targetLanguage})
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </section>
       <section className="card">
         <p className="eyebrow">Phase 0</p>
         <h1>Realtime transport spike</h1>

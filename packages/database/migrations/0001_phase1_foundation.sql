@@ -1,18 +1,39 @@
-CREATE TYPE approximate_level AS ENUM ('beginner', 'elementary', 'intermediate', 'upper_intermediate', 'advanced');
-CREATE TYPE tutor_speech_speed AS ENUM ('slow', 'normal');
-CREATE TYPE task_type AS ENUM ('roleplay', 'visual_description');
-CREATE TYPE session_status AS ENUM ('created', 'active', 'ending', 'awaiting_evaluation', 'evaluating', 'review_ready', 'completed', 'failed');
-CREATE TYPE task_outcome AS ENUM ('completed', 'partially_completed', 'abandoned', 'timed_out');
-CREATE TYPE turn_speaker AS ENUM ('learner', 'tutor');
-CREATE TYPE session_event_type AS ENUM ('hint_used', 'learning_candidate', 'task_criterion_completed', 'user_saved_vocabulary', 'task_completion_requested', 'language_switch');
+DO $$ BEGIN
+  CREATE TYPE approximate_level AS ENUM ('beginner', 'elementary', 'intermediate', 'upper_intermediate', 'advanced');
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+DO $$ BEGIN
+  CREATE TYPE tutor_speech_speed AS ENUM ('slow', 'normal');
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+DO $$ BEGIN
+  CREATE TYPE task_type AS ENUM ('roleplay', 'visual_description');
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+DO $$ BEGIN
+  CREATE TYPE session_status AS ENUM ('created', 'active', 'ending', 'awaiting_evaluation', 'evaluating', 'review_ready', 'completed', 'failed');
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+DO $$ BEGIN
+  CREATE TYPE task_outcome AS ENUM ('completed', 'partially_completed', 'abandoned', 'timed_out');
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+DO $$ BEGIN
+  CREATE TYPE turn_speaker AS ENUM ('learner', 'tutor');
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+DO $$ BEGIN
+  CREATE TYPE session_event_type AS ENUM ('hint_used', 'learning_candidate', 'task_criterion_completed', 'user_saved_vocabulary', 'task_completion_requested', 'language_switch');
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
 
-CREATE TABLE app_users (
+CREATE TABLE IF NOT EXISTS app_users (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   external_subject text NOT NULL UNIQUE,
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
-CREATE TABLE learners (
+CREATE TABLE IF NOT EXISTS learners (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   owner_user_id uuid NOT NULL UNIQUE REFERENCES app_users(id) ON DELETE CASCADE,
   primary_language text NOT NULL,
@@ -25,7 +46,7 @@ CREATE TABLE learners (
   CONSTRAINT learners_languages_differ CHECK (primary_language <> target_language)
 );
 
-CREATE TABLE tasks (
+CREATE TABLE IF NOT EXISTS tasks (
   id uuid PRIMARY KEY,
   stable_key text NOT NULL,
   version integer NOT NULL CHECK (version > 0),
@@ -43,7 +64,7 @@ CREATE TABLE tasks (
   UNIQUE (stable_key, version)
 );
 
-CREATE TABLE task_criteria (
+CREATE TABLE IF NOT EXISTS task_criteria (
   id uuid PRIMARY KEY,
   task_id uuid NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
   key text NOT NULL,
@@ -54,7 +75,7 @@ CREATE TABLE task_criteria (
   UNIQUE (task_id, position)
 );
 
-CREATE TABLE sessions (
+CREATE TABLE IF NOT EXISTS sessions (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   learner_id uuid NOT NULL REFERENCES learners(id) ON DELETE RESTRICT,
   owner_user_id uuid NOT NULL REFERENCES app_users(id) ON DELETE RESTRICT,
@@ -68,7 +89,7 @@ CREATE TABLE sessions (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
-CREATE TABLE turns (
+CREATE TABLE IF NOT EXISTS turns (
   id uuid PRIMARY KEY,
   session_id uuid NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
   speaker turn_speaker NOT NULL,
@@ -84,7 +105,7 @@ CREATE TABLE turns (
   UNIQUE (session_id, id)
 );
 
-CREATE TABLE session_events (
+CREATE TABLE IF NOT EXISTS session_events (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   session_id uuid NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
   client_event_id text NOT NULL,
@@ -97,6 +118,6 @@ CREATE TABLE session_events (
   UNIQUE (session_id, client_event_id)
 );
 
-CREATE UNIQUE INDEX session_events_criterion_uq
+CREATE UNIQUE INDEX IF NOT EXISTS session_events_criterion_uq
   ON session_events (session_id, criterion_id)
   WHERE event_type = 'task_criterion_completed';

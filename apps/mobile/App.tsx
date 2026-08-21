@@ -1,4 +1,9 @@
 import {
+  createClient,
+  listTasks as listTasksRequest,
+  type Task,
+} from '@language-learner/api-client';
+import {
   describeRealtimeEvent,
   getCompletedFunctionCall,
   parseOpenAIRealtimeEvent,
@@ -22,6 +27,7 @@ import {
 } from 'react-native-webrtc';
 
 const apiUrl = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:3001';
+const platformClient = createClient({ baseUrl: apiUrl });
 type Status =
   | 'idle'
   | 'connecting'
@@ -34,6 +40,8 @@ type MobileDataChannel = ReturnType<RTCPeerConnection['createDataChannel']>;
 export default function App() {
   const [status, setStatus] = useState<Status>('idle');
   const [events, setEvents] = useState<string[]>([]);
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [taskStatus, setTaskStatus] = useState('not loaded');
   const peerRef = useRef<RTCPeerConnection | null>(null);
   const channelRef = useRef<MobileDataChannel | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -45,6 +53,17 @@ export default function App() {
       `${new Date().toLocaleTimeString()} — ${message}`,
       ...current,
     ]);
+  }, []);
+
+  const loadTasks = useCallback(async () => {
+    setTaskStatus('loading');
+    const { data, error } = await listTasksRequest({ client: platformClient });
+    if (error) {
+      setTaskStatus(`failed: ${error.error.message}`);
+      return;
+    }
+    setTasks(data.items);
+    setTaskStatus(`loaded ${data.items.length}`);
   }, []);
 
   const start = useCallback(async () => {
@@ -220,6 +239,26 @@ export default function App() {
   return (
     <SafeAreaView style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.content}>
+        <View style={styles.card}>
+          <Text style={styles.eyebrow}>PHASE 1</Text>
+          <Text style={styles.title}>Shared platform contract</Text>
+          <Text style={styles.body}>
+            This calls the backend task API through the generated OpenAPI
+            client.
+          </Text>
+          <View style={styles.controls}>
+            <Button
+              title="Load speaking tasks"
+              onPress={() => void loadTasks()}
+            />
+          </View>
+          <Text style={styles.status}>Tasks: {taskStatus}</Text>
+          {tasks.map((task) => (
+            <Text style={styles.event} key={task.id}>
+              {task.title} ({task.primaryLanguage} → {task.targetLanguage})
+            </Text>
+          ))}
+        </View>
         <View style={styles.card}>
           <Text style={styles.eyebrow}>PHASE 0</Text>
           <Text style={styles.title}>Realtime transport spike</Text>
