@@ -4,7 +4,21 @@ An evidence-based spoken language-learning product. Product behavior is defined 
 
 ## Current status
 
-Phase 0 realtime acceptance passed on web, iOS, and Android. Phases 1 and 2 are implemented and accepted. Phase 3 post-session evaluation is implemented behind a replaceable strategy boundary; its acceptance remains pending human-spoken golden cases and an end-to-end retained-session run. See [docs/PHASE2_REALTIME_ROLEPLAY.md](docs/PHASE2_REALTIME_ROLEPLAY.md) and [docs/PHASE3_EVALUATION.md](docs/PHASE3_EVALUATION.md).
+Phase 0 realtime acceptance passed on web, iOS, and Android. Phases 1 and 2 are
+implemented and accepted. Phase 3 post-session evaluation is implemented and
+operational behind a replaceable strategy boundary. The hybrid evaluator is the
+experimental learner-review default, but its final quality acceptance is
+deferred and its observations are not yet eligible for longitudinal progress
+measurement.
+
+The project is now in early Phase 4. The web client has an annotated,
+audio-synchronized conversation review and an interactive evaluation tutor.
+Immediate productive retrieval, durable review items and attempts, a due-review
+queue, simple scheduling, and the equivalent mobile review flow remain to be
+implemented. See
+[docs/PHASE2_REALTIME_ROLEPLAY.md](docs/PHASE2_REALTIME_ROLEPLAY.md),
+[docs/PHASE3_EVALUATION.md](docs/PHASE3_EVALUATION.md), and
+[docs/EVALUATION_PIPELINE_MEMORY.md](docs/EVALUATION_PIPELINE_MEMORY.md).
 
 ## Prerequisites
 
