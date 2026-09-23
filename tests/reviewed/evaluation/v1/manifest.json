@@ -1,0 +1,136 @@
+{
+  "version": 1,
+  "purpose": "Human-reviewed conversation cases for qualitative evaluator comparison; not a complete golden score.",
+  "provenance": {
+    "reviewer": "learner-author",
+    "reviewedAt": "2026-09-20",
+    "sourceFiles": [
+      "corrected_transcripts/3cde220a-408b-4302-aa42-5a827dabb59d.rtf",
+      "corrected_transcripts/b819c026-4067-484a-8dfd-bd643b779f54.rtf"
+    ],
+    "notes": "Human wording, intent notes, linguistic judgments, and tutor/playback defects are distinct evidence. Unannotated moments are not certified error-free."
+  },
+  "sessions": [
+    {
+      "sessionId": "3cde220a-408b-4302-aa42-5a827dabb59d",
+      "cases": [
+        {
+          "atMs": 23000,
+          "turnId": "8332c447-c79c-431a-b427-5703ff7672ef",
+          "heard": "Oh, could you, could you help me? How do you say strawberry?",
+          "review": "vocabulary_gap",
+          "priority": "useful"
+        },
+        {
+          "atMs": 42000,
+          "turnId": "485cf202-b66a-493d-811b-e7bf420e6a9c",
+          "heard": "You didn't translate it.",
+          "review": "acceptable_conversation_repair",
+          "tutorIssue": "The preceding tutor promised but did not deliver the translation."
+        },
+        {
+          "atMs": 50000,
+          "turnId": "9df20196-90f9-4f57-ac8e-a8cf34262c4d",
+          "heard": "Ah, dann, dann möchte ich gern Erdbeer.",
+          "review": "possible_incomplete_nominal_form",
+          "uncertainty": "mumbled",
+          "priority": "low"
+        },
+        {
+          "atMs": 62000,
+          "turnId": "a023b189-94e2-4b2f-9ede-bdf2ab0a5a27",
+          "heard": "Ein große Portion bitte.",
+          "review": "morphosyntax_agreement",
+          "transcriptionIssue": "Machine transcript normalised Ein to Eine."
+        },
+        {
+          "atMs": 91000,
+          "turnId": "658ac355-6aac-418d-85b5-8a471e0b0d83",
+          "heard": "Ich möchte gern in bar bezahlen.",
+          "review": "acceptable_variant",
+          "reviewerDisagreement": "Original note called it slightly unnatural; reviewed decision accepts standard German usage."
+        }
+      ]
+    },
+    {
+      "sessionId": "b819c026-4067-484a-8dfd-bd643b779f54",
+      "cases": [
+        {
+          "atMs": 3000,
+          "turnId": "cb7af056-c001-4377-9173-1f37dba17c55",
+          "heard": "Eh, skal jeg snakke, eller hvad skal jeg gøre? Ja. Hallo kan du høre mig?",
+          "review": "acceptable_setup_language_switch",
+          "transcriptionIssue": "One machine transcript invented partly German wording."
+        },
+        {
+          "atMs": 12000,
+          "turnId": "9a52bcbd-23c8-4375-b06c-1d3f97b5a1f8",
+          "heard": "Ich möcht gern eine kalt Milch kaufen.",
+          "review": "multiple_issues",
+          "issues": [
+            "morphosyntax.adjective_inflection",
+            "lexis.retrieval_gap"
+          ],
+          "privateIntent": "Learner was searching for Eis; never include privateIntent in evaluator input."
+        },
+        {
+          "atMs": 35000,
+          "turnId": "9c849385-72a9-443d-b6bd-f022a9a9aafe",
+          "heard": "Welche Sort? Ich möcht gern Schokolade und Zitronen-Eiscreme.",
+          "review": "possible_spoken_reduction",
+          "notes": "Do not automatically mark möcht as an error."
+        },
+        {
+          "atMs": 58000,
+          "turnId": "4d0bf49d-c85b-4397-a5ee-aca3008ebb74",
+          "heard": "Ich möcht gern eine sehr große Portion, die großte, großeste Portion, du hast.",
+          "review": "multiple_issues",
+          "issues": [
+            "morphosyntax.adjective_degree",
+            "syntax.relative_clause_marker"
+          ],
+          "transcriptionIssue": "Machine transcript normalised the superlative and inserted die."
+        },
+        {
+          "atMs": 76000,
+          "turnIds": [
+            "552c9820-d0bb-4af2-82d6-0635b804b76d",
+            "a4c79edf-acc4-4de4-93e0-65b023e9b15d"
+          ],
+          "review": "connected_contribution",
+          "heard": "Das ist zu viel. Ich habe nur drei Euro. Ich habe Geld, aber nur drei Euro.",
+          "notes": "Stored fragments must not make the final clause look like a standalone missing-subject error."
+        },
+        {
+          "atMs": 112000,
+          "turnIds": [
+            "600bca4e-3201-4349-a985-c6749a193ee8",
+            "331a23da-ad1c-4333-880b-69834ddea7ef"
+          ],
+          "heard": "Aber du hast jetzt gemacht die Eiscreme, so da ist keine Möglichkeit, dass du kannst die Eiscreme zurück. Verstehst du?",
+          "review": "multiple_issues",
+          "issues": ["syntax.word_order", "syntax.missing_element"],
+          "transcriptionIssue": "Machine transcript changed gemacht to gemerkt."
+        },
+        {
+          "atMs": 153000,
+          "turnId": "7d589421-f746-4599-822a-2064ba512abd",
+          "heard": "Ok, vale.",
+          "review": "acceptable_language_switch"
+        },
+        {
+          "atMs": 21676,
+          "turnId": "128e12ee-84e7-42a1-8e62-e602573c3c9f",
+          "heard": "Einmal Eiscreme.",
+          "review": "acceptable_variant"
+        },
+        {
+          "atMs": 106220,
+          "turnId": "61fc9b9c-1665-4cf5-a03e-0185e4c95b52",
+          "heard": "Wie viel kleiner?",
+          "review": "acceptable_variant"
+        }
+      ]
+    }
+  ]
+}

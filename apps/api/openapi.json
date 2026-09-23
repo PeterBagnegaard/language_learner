@@ -145,6 +145,9 @@
           "title": {
             "type": "string"
           },
+          "scenario": {
+            "type": "string"
+          },
           "primaryLanguage": {
             "type": "string"
           },
@@ -211,6 +214,7 @@
           "version",
           "type",
           "title",
+          "scenario",
           "primaryLanguage",
           "targetLanguage",
           "approximateLevel",
@@ -220,6 +224,66 @@
           "criteria",
           "targetConcepts",
           "published"
+        ],
+        "additionalProperties": false
+      },
+      "CreateTaskInput": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 120
+          },
+          "scenario": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 1000
+          },
+          "learnerRole": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 120
+          },
+          "tutorRole": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 120
+          },
+          "objective": {
+            "type": "string",
+            "minLength": 5,
+            "maxLength": 500
+          },
+          "approximateLevel": {
+            "type": "string",
+            "enum": [
+              "beginner",
+              "elementary",
+              "intermediate",
+              "upper_intermediate",
+              "advanced"
+            ]
+          },
+          "criteria": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 300
+            },
+            "minItems": 1,
+            "maxItems": 8
+          }
+        },
+        "required": [
+          "title",
+          "scenario",
+          "learnerRole",
+          "tutorRole",
+          "objective",
+          "approximateLevel",
+          "criteria"
         ],
         "additionalProperties": false
       },
@@ -256,6 +320,9 @@
                 ]
               },
               "title": {
+                "type": "string"
+              },
+              "scenario": {
                 "type": "string"
               },
               "primaryLanguage": {
@@ -312,6 +379,7 @@
               "version",
               "type",
               "title",
+              "scenario",
               "primaryLanguage",
               "targetLanguage",
               "learnerRole",
@@ -938,6 +1006,84 @@
         ],
         "additionalProperties": false
       },
+      "Sessions": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "taskTitle": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "created",
+                    "active",
+                    "ending",
+                    "awaiting_evaluation",
+                    "evaluating",
+                    "review_ready",
+                    "completed",
+                    "failed"
+                  ]
+                },
+                "taskOutcome": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "completed",
+                    "partially_completed",
+                    "abandoned",
+                    "timed_out",
+                    null
+                  ]
+                },
+                "startedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "endedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "createdAt": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "id",
+                "taskTitle",
+                "status",
+                "taskOutcome",
+                "startedAt",
+                "endedAt",
+                "createdAt"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
       "TurnInput": {
         "type": "object",
         "properties": {
@@ -1167,107 +1313,6 @@
             "required": [
               "clientEventId",
               "type",
-              "payload"
-            ],
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "properties": {
-              "clientEventId": {
-                "type": "string",
-                "format": "uuid"
-              },
-              "type": {
-                "type": "string",
-                "enum": [
-                  "learning_candidate"
-                ]
-              },
-              "turnId": {
-                "type": "string",
-                "format": "uuid"
-              },
-              "payload": {
-                "type": "object",
-                "properties": {
-                  "candidateType": {
-                    "type": "string",
-                    "enum": [
-                      "grammar",
-                      "vocabulary_gap",
-                      "word_choice",
-                      "syntax",
-                      "comprehension",
-                      "fluency",
-                      "pronunciation"
-                    ]
-                  },
-                  "observedText": {
-                    "type": [
-                      "string",
-                      "null"
-                    ],
-                    "maxLength": 2000,
-                    "default": null
-                  },
-                  "suggestedText": {
-                    "type": [
-                      "string",
-                      "null"
-                    ],
-                    "maxLength": 2000,
-                    "default": null
-                  },
-                  "concept": {
-                    "type": [
-                      "string",
-                      "null"
-                    ],
-                    "maxLength": 300,
-                    "default": null
-                  },
-                  "confidence": {
-                    "type": "number",
-                    "minimum": 0,
-                    "maximum": 1
-                  },
-                  "startTimestampMs": {
-                    "type": [
-                      "integer",
-                      "null"
-                    ],
-                    "minimum": 0,
-                    "default": null
-                  },
-                  "endTimestampMs": {
-                    "type": [
-                      "integer",
-                      "null"
-                    ],
-                    "minimum": 0,
-                    "default": null
-                  },
-                  "impact": {
-                    "type": "string",
-                    "enum": [
-                      "non_blocking",
-                      "blocking"
-                    ],
-                    "default": "non_blocking"
-                  }
-                },
-                "required": [
-                  "candidateType",
-                  "confidence"
-                ],
-                "additionalProperties": false
-              }
-            },
-            "required": [
-              "clientEventId",
-              "type",
-              "turnId",
               "payload"
             ],
             "additionalProperties": false
@@ -2034,6 +2079,3418 @@
           "error"
         ],
         "additionalProperties": false
+      },
+      "MediaReference": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sessionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "trackKind": {
+            "type": "string",
+            "enum": [
+              "learner_audio",
+              "tutor_audio"
+            ]
+          },
+          "mediaType": {
+            "type": "string"
+          },
+          "byteLength": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "durationMs": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "timelineStartMs": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "timelineAlignment": {
+            "type": "string",
+            "enum": [
+              "exact",
+              "estimated",
+              "unknown"
+            ]
+          },
+          "timelineAlignmentMethod": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "legacy_client_clock",
+              "recorder_request",
+              "recorder_start_bounds",
+              "recorder_stop_duration_bounds",
+              "native_sample_clock",
+              null
+            ]
+          },
+          "timelineUncertaintyMs": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "playbackStatus": {
+            "type": "string",
+            "enum": [
+              "not_required",
+              "pending",
+              "available",
+              "failed"
+            ]
+          },
+          "checksumSha256": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "available",
+              "failed",
+              "deleted"
+            ]
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finalizedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "sessionId",
+          "trackKind",
+          "mediaType",
+          "byteLength",
+          "durationMs",
+          "timelineStartMs",
+          "timelineAlignment",
+          "timelineAlignmentMethod",
+          "timelineUncertaintyMs",
+          "playbackStatus",
+          "checksumSha256",
+          "status",
+          "expiresAt",
+          "finalizedAt",
+          "createdAt"
+        ],
+        "additionalProperties": false
+      },
+      "MediaUpload": {
+        "type": "object",
+        "properties": {
+          "media": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "sessionId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "trackKind": {
+                "type": "string",
+                "enum": [
+                  "learner_audio",
+                  "tutor_audio"
+                ]
+              },
+              "mediaType": {
+                "type": "string"
+              },
+              "byteLength": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "durationMs": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "timelineStartMs": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "timelineAlignment": {
+                "type": "string",
+                "enum": [
+                  "exact",
+                  "estimated",
+                  "unknown"
+                ]
+              },
+              "timelineAlignmentMethod": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "legacy_client_clock",
+                  "recorder_request",
+                  "recorder_start_bounds",
+                  "recorder_stop_duration_bounds",
+                  "native_sample_clock",
+                  null
+                ]
+              },
+              "timelineUncertaintyMs": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "playbackStatus": {
+                "type": "string",
+                "enum": [
+                  "not_required",
+                  "pending",
+                  "available",
+                  "failed"
+                ]
+              },
+              "checksumSha256": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "pending",
+                  "available",
+                  "failed",
+                  "deleted"
+                ]
+              },
+              "expiresAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "finalizedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "createdAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "id",
+              "sessionId",
+              "trackKind",
+              "mediaType",
+              "byteLength",
+              "durationMs",
+              "timelineStartMs",
+              "timelineAlignment",
+              "timelineAlignmentMethod",
+              "timelineUncertaintyMs",
+              "playbackStatus",
+              "checksumSha256",
+              "status",
+              "expiresAt",
+              "finalizedAt",
+              "createdAt"
+            ],
+            "additionalProperties": false
+          },
+          "upload": {
+            "type": "object",
+            "properties": {
+              "method": {
+                "type": "string",
+                "enum": [
+                  "PUT"
+                ]
+              },
+              "url": {
+                "type": "string",
+                "format": "uri"
+              },
+              "headers": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "expiresAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "method",
+              "url",
+              "headers",
+              "expiresAt"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "media",
+          "upload"
+        ],
+        "additionalProperties": false
+      },
+      "MediaPlayback": {
+        "type": "object",
+        "properties": {
+          "media": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "sessionId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "trackKind": {
+                "type": "string",
+                "enum": [
+                  "learner_audio",
+                  "tutor_audio"
+                ]
+              },
+              "mediaType": {
+                "type": "string"
+              },
+              "byteLength": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "durationMs": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "timelineStartMs": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "timelineAlignment": {
+                "type": "string",
+                "enum": [
+                  "exact",
+                  "estimated",
+                  "unknown"
+                ]
+              },
+              "timelineAlignmentMethod": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "legacy_client_clock",
+                  "recorder_request",
+                  "recorder_start_bounds",
+                  "recorder_stop_duration_bounds",
+                  "native_sample_clock",
+                  null
+                ]
+              },
+              "timelineUncertaintyMs": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "playbackStatus": {
+                "type": "string",
+                "enum": [
+                  "not_required",
+                  "pending",
+                  "available",
+                  "failed"
+                ]
+              },
+              "checksumSha256": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "pending",
+                  "available",
+                  "failed",
+                  "deleted"
+                ]
+              },
+              "expiresAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "finalizedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "createdAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "id",
+              "sessionId",
+              "trackKind",
+              "mediaType",
+              "byteLength",
+              "durationMs",
+              "timelineStartMs",
+              "timelineAlignment",
+              "timelineAlignmentMethod",
+              "timelineUncertaintyMs",
+              "playbackStatus",
+              "checksumSha256",
+              "status",
+              "expiresAt",
+              "finalizedAt",
+              "createdAt"
+            ],
+            "additionalProperties": false
+          },
+          "playback": {
+            "type": "object",
+            "properties": {
+              "method": {
+                "type": "string",
+                "enum": [
+                  "GET"
+                ]
+              },
+              "url": {
+                "type": "string",
+                "format": "uri"
+              },
+              "mediaType": {
+                "type": "string"
+              },
+              "normalized": {
+                "type": "boolean"
+              },
+              "expiresAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "method",
+              "url",
+              "mediaType",
+              "normalized",
+              "expiresAt"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "media",
+          "playback"
+        ],
+        "additionalProperties": false
+      },
+      "RealtimeToolCallInput": {
+        "type": "object",
+        "properties": {
+          "clientEventId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "providerCallId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "name": {
+            "type": "string",
+            "enum": [
+              "record_hint",
+              "mark_task_criterion_complete",
+              "save_user_vocabulary",
+              "complete_task",
+              "record_language_switch"
+            ]
+          },
+          "arguments": {}
+        },
+        "required": [
+          "clientEventId",
+          "providerCallId",
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "SessionEvaluation": {
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sessionStatus": {
+            "type": "string",
+            "enum": [
+              "created",
+              "active",
+              "ending",
+              "awaiting_evaluation",
+              "evaluating",
+              "review_ready",
+              "completed",
+              "failed"
+            ]
+          },
+          "evaluation": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "version": {
+                "type": "integer",
+                "exclusiveMinimum": 0
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "queued",
+                  "transcribing",
+                  "analyzing",
+                  "verifying",
+                  "completed",
+                  "failed"
+                ]
+              },
+              "strategyKey": {
+                "type": "string"
+              },
+              "purpose": {
+                "type": "string",
+                "enum": [
+                  "learner",
+                  "diagnostic"
+                ]
+              },
+              "publicationEligible": {
+                "type": "boolean"
+              },
+              "measurementEligible": {
+                "type": "boolean"
+              },
+              "policyKey": {
+                "type": "string",
+                "enum": [
+                  "balanced_v1",
+                  "communication_first_v1"
+                ]
+              },
+              "policySnapshot": {
+                "type": "object",
+                "additionalProperties": {}
+              },
+              "promptOverlay": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "providerMetadata": {
+                "type": "object",
+                "additionalProperties": {}
+              },
+              "failureCode": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "failureMessage": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "startedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "completedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "humanReviewStatus": {
+                "type": "string",
+                "enum": [
+                  "unreviewed",
+                  "in_review",
+                  "reviewed"
+                ]
+              },
+              "representative": {
+                "type": "boolean"
+              },
+              "humanReviewNote": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "humanReviewedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "createdAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "transcript": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "providerSegmentId": {
+                      "type": "string"
+                    },
+                    "turnId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    },
+                    "speaker": {
+                      "type": "string",
+                      "enum": [
+                        "learner",
+                        "tutor"
+                      ]
+                    },
+                    "startMs": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "endMs": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "text": {
+                      "type": "string"
+                    },
+                    "confidence": {
+                      "type": [
+                        "number",
+                        "null"
+                      ],
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "source": {
+                      "type": "string",
+                      "enum": [
+                        "audio_transcription",
+                        "live_fallback",
+                        "golden"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "providerSegmentId",
+                    "turnId",
+                    "speaker",
+                    "startMs",
+                    "endMs",
+                    "text",
+                    "confidence",
+                    "source"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "proposals": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "findingKind": {
+                      "type": "string",
+                      "enum": [
+                        "error",
+                        "gap",
+                        "successful_use"
+                      ]
+                    },
+                    "assessment": {
+                      "type": "string",
+                      "enum": [
+                        "confirmed_issue",
+                        "acceptable_variant",
+                        "uncertain"
+                      ]
+                    },
+                    "utterance": {
+                      "type": "string"
+                    },
+                    "intendedMeaning": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "annotations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "type": {
+                            "type": "string",
+                            "enum": [
+                              "grammar",
+                              "vocabulary_gap",
+                              "word_choice",
+                              "syntax",
+                              "pragmatics",
+                              "discourse",
+                              "comprehension",
+                              "fluency",
+                              "pronunciation",
+                              "successful_reuse"
+                            ]
+                          },
+                          "classification": {
+                            "type": "object",
+                            "properties": {
+                              "taxonomyId": {
+                                "type": "string",
+                                "enum": [
+                                  "linguistic-phenomena-v1"
+                                ]
+                              },
+                              "taxonomyVersion": {
+                                "type": "number",
+                                "enum": [
+                                  1
+                                ]
+                              },
+                              "targetLanguage": {
+                                "type": "string",
+                                "minLength": 2,
+                                "maxLength": 35,
+                                "pattern": "^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$"
+                              },
+                              "phenomenon": {
+                                "oneOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "status": {
+                                        "type": "string",
+                                        "enum": [
+                                          "classified"
+                                        ]
+                                      },
+                                      "primaryId": {
+                                        "type": "string"
+                                      },
+                                      "relatedIds": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        },
+                                        "maxItems": 5
+                                      }
+                                    },
+                                    "required": [
+                                      "status",
+                                      "primaryId",
+                                      "relatedIds"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "status": {
+                                        "type": "string",
+                                        "enum": [
+                                          "ambiguous"
+                                        ]
+                                      },
+                                      "candidateIds": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        },
+                                        "minItems": 2,
+                                        "maxItems": 5
+                                      },
+                                      "reason": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 1000
+                                      }
+                                    },
+                                    "required": [
+                                      "status",
+                                      "candidateIds",
+                                      "reason"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "status": {
+                                        "type": "string",
+                                        "enum": [
+                                          "unclassified"
+                                        ]
+                                      },
+                                      "reason": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 1000
+                                      }
+                                    },
+                                    "required": [
+                                      "status",
+                                      "reason"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                ]
+                              },
+                              "affectedUnit": {
+                                "type": "object",
+                                "properties": {
+                                  "surface": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "minLength": 1,
+                                    "maxLength": 2000
+                                  },
+                                  "lemma": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "minLength": 1,
+                                    "maxLength": 300
+                                  },
+                                  "upos": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "enum": [
+                                      "ADJ",
+                                      "ADP",
+                                      "ADV",
+                                      "AUX",
+                                      "CCONJ",
+                                      "DET",
+                                      "INTJ",
+                                      "NOUN",
+                                      "NUM",
+                                      "PART",
+                                      "PRON",
+                                      "PROPN",
+                                      "PUNCT",
+                                      "SCONJ",
+                                      "SYM",
+                                      "VERB",
+                                      "X",
+                                      null
+                                    ]
+                                  },
+                                  "dependencyRelation": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "maxLength": 100
+                                  },
+                                  "headLemma": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "minLength": 1,
+                                    "maxLength": 300
+                                  }
+                                },
+                                "required": [
+                                  "surface",
+                                  "lemma",
+                                  "upos",
+                                  "dependencyRelation",
+                                  "headLemma"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "repair": {
+                                "type": "object",
+                                "properties": {
+                                  "operation": {
+                                    "type": "string",
+                                    "enum": [
+                                      "substitution",
+                                      "insertion",
+                                      "deletion",
+                                      "reordering",
+                                      "feature_realization",
+                                      "selection",
+                                      "production_gap",
+                                      "pronunciation",
+                                      "other"
+                                    ]
+                                  },
+                                  "observedForm": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "minLength": 1,
+                                    "maxLength": 2000
+                                  },
+                                  "expectedForms": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 2000
+                                    },
+                                    "maxItems": 10
+                                  },
+                                  "intendedMeaning": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "minLength": 1,
+                                    "maxLength": 2000
+                                  }
+                                },
+                                "required": [
+                                  "operation",
+                                  "observedForm",
+                                  "expectedForms",
+                                  "intendedMeaning"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "featureComparisons": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "standard": {
+                                      "type": "string",
+                                      "enum": [
+                                        "UD_V2"
+                                      ]
+                                    },
+                                    "feature": {
+                                      "type": "string",
+                                      "enum": [
+                                        "Aspect",
+                                        "Case",
+                                        "Definite",
+                                        "Degree",
+                                        "Gender",
+                                        "Mood",
+                                        "Number",
+                                        "Person",
+                                        "Polarity",
+                                        "Polite",
+                                        "PronType",
+                                        "Tense",
+                                        "VerbForm",
+                                        "Voice"
+                                      ]
+                                    },
+                                    "observed": {
+                                      "type": [
+                                        "object",
+                                        "null"
+                                      ],
+                                      "properties": {
+                                        "values": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 30
+                                          },
+                                          "minItems": 1,
+                                          "maxItems": 10
+                                        },
+                                        "certainty": {
+                                          "type": "string",
+                                          "enum": [
+                                            "certain",
+                                            "ambiguous"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "values",
+                                        "certainty"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "expected": {
+                                      "type": [
+                                        "object",
+                                        "null"
+                                      ],
+                                      "properties": {
+                                        "values": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 30
+                                          },
+                                          "minItems": 1,
+                                          "maxItems": 10
+                                        },
+                                        "certainty": {
+                                          "type": "string",
+                                          "enum": [
+                                            "certain",
+                                            "ambiguous"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "values",
+                                        "certainty"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  },
+                                  "required": [
+                                    "standard",
+                                    "feature",
+                                    "observed",
+                                    "expected"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "maxItems": 20
+                              },
+                              "context": {
+                                "type": "object",
+                                "properties": {
+                                  "governingLemma": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "minLength": 1,
+                                    "maxLength": 300
+                                  },
+                                  "governingRelation": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "maxLength": 100
+                                  },
+                                  "communicativeFunction": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "enum": [
+                                      "request",
+                                      "question",
+                                      "answer",
+                                      "description",
+                                      "narration",
+                                      "clarification",
+                                      "repair",
+                                      "other",
+                                      null
+                                    ]
+                                  },
+                                  "description": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "minLength": 1,
+                                    "maxLength": 1000
+                                  }
+                                },
+                                "required": [
+                                  "governingLemma",
+                                  "governingRelation",
+                                  "communicativeFunction",
+                                  "description"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "learningTargetIds": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "maxItems": 10
+                              },
+                              "confidence": {
+                                "type": "object",
+                                "properties": {
+                                  "existence": {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "maximum": 1
+                                  },
+                                  "classification": {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "maximum": 1
+                                  }
+                                },
+                                "required": [
+                                  "existence",
+                                  "classification"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "uncertaintyReasons": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "enum": [
+                                    "ambiguous_surface_form",
+                                    "multiple_valid_analyses",
+                                    "insufficient_context",
+                                    "transcription_uncertain",
+                                    "audio_uncertain",
+                                    "taxonomy_unavailable"
+                                  ]
+                                },
+                                "maxItems": 10
+                              }
+                            },
+                            "required": [
+                              "taxonomyId",
+                              "taxonomyVersion",
+                              "targetLanguage",
+                              "phenomenon",
+                              "affectedUnit",
+                              "repair",
+                              "featureComparisons",
+                              "context",
+                              "learningTargetIds",
+                              "confidence",
+                              "uncertaintyReasons"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "explanation": {
+                            "type": "string"
+                          },
+                          "confidence": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          },
+                          "disposition": {
+                            "type": "string",
+                            "enum": [
+                              "accepted",
+                              "rejected",
+                              "uncertain"
+                            ]
+                          },
+                          "dispositionReason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "type",
+                          "classification",
+                          "explanation",
+                          "confidence",
+                          "disposition",
+                          "dispositionReason"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "grammar",
+                        "vocabulary_gap",
+                        "word_choice",
+                        "syntax",
+                        "pragmatics",
+                        "discourse",
+                        "comprehension",
+                        "fluency",
+                        "pronunciation",
+                        "successful_reuse"
+                      ]
+                    },
+                    "classification": {
+                      "type": "object",
+                      "properties": {
+                        "taxonomyId": {
+                          "type": "string",
+                          "enum": [
+                            "linguistic-phenomena-v1"
+                          ]
+                        },
+                        "taxonomyVersion": {
+                          "type": "number",
+                          "enum": [
+                            1
+                          ]
+                        },
+                        "targetLanguage": {
+                          "type": "string",
+                          "minLength": 2,
+                          "maxLength": 35,
+                          "pattern": "^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$"
+                        },
+                        "phenomenon": {
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "status": {
+                                  "type": "string",
+                                  "enum": [
+                                    "classified"
+                                  ]
+                                },
+                                "primaryId": {
+                                  "type": "string"
+                                },
+                                "relatedIds": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  },
+                                  "maxItems": 5
+                                }
+                              },
+                              "required": [
+                                "status",
+                                "primaryId",
+                                "relatedIds"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "status": {
+                                  "type": "string",
+                                  "enum": [
+                                    "ambiguous"
+                                  ]
+                                },
+                                "candidateIds": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  },
+                                  "minItems": 2,
+                                  "maxItems": 5
+                                },
+                                "reason": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 1000
+                                }
+                              },
+                              "required": [
+                                "status",
+                                "candidateIds",
+                                "reason"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "status": {
+                                  "type": "string",
+                                  "enum": [
+                                    "unclassified"
+                                  ]
+                                },
+                                "reason": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 1000
+                                }
+                              },
+                              "required": [
+                                "status",
+                                "reason"
+                              ],
+                              "additionalProperties": false
+                            }
+                          ]
+                        },
+                        "affectedUnit": {
+                          "type": "object",
+                          "properties": {
+                            "surface": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "minLength": 1,
+                              "maxLength": 2000
+                            },
+                            "lemma": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "minLength": 1,
+                              "maxLength": 300
+                            },
+                            "upos": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "enum": [
+                                "ADJ",
+                                "ADP",
+                                "ADV",
+                                "AUX",
+                                "CCONJ",
+                                "DET",
+                                "INTJ",
+                                "NOUN",
+                                "NUM",
+                                "PART",
+                                "PRON",
+                                "PROPN",
+                                "PUNCT",
+                                "SCONJ",
+                                "SYM",
+                                "VERB",
+                                "X",
+                                null
+                              ]
+                            },
+                            "dependencyRelation": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 100
+                            },
+                            "headLemma": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "minLength": 1,
+                              "maxLength": 300
+                            }
+                          },
+                          "required": [
+                            "surface",
+                            "lemma",
+                            "upos",
+                            "dependencyRelation",
+                            "headLemma"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "repair": {
+                          "type": "object",
+                          "properties": {
+                            "operation": {
+                              "type": "string",
+                              "enum": [
+                                "substitution",
+                                "insertion",
+                                "deletion",
+                                "reordering",
+                                "feature_realization",
+                                "selection",
+                                "production_gap",
+                                "pronunciation",
+                                "other"
+                              ]
+                            },
+                            "observedForm": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "minLength": 1,
+                              "maxLength": 2000
+                            },
+                            "expectedForms": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 2000
+                              },
+                              "maxItems": 10
+                            },
+                            "intendedMeaning": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "minLength": 1,
+                              "maxLength": 2000
+                            }
+                          },
+                          "required": [
+                            "operation",
+                            "observedForm",
+                            "expectedForms",
+                            "intendedMeaning"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "featureComparisons": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "standard": {
+                                "type": "string",
+                                "enum": [
+                                  "UD_V2"
+                                ]
+                              },
+                              "feature": {
+                                "type": "string",
+                                "enum": [
+                                  "Aspect",
+                                  "Case",
+                                  "Definite",
+                                  "Degree",
+                                  "Gender",
+                                  "Mood",
+                                  "Number",
+                                  "Person",
+                                  "Polarity",
+                                  "Polite",
+                                  "PronType",
+                                  "Tense",
+                                  "VerbForm",
+                                  "Voice"
+                                ]
+                              },
+                              "observed": {
+                                "type": [
+                                  "object",
+                                  "null"
+                                ],
+                                "properties": {
+                                  "values": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 30
+                                    },
+                                    "minItems": 1,
+                                    "maxItems": 10
+                                  },
+                                  "certainty": {
+                                    "type": "string",
+                                    "enum": [
+                                      "certain",
+                                      "ambiguous"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "values",
+                                  "certainty"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "expected": {
+                                "type": [
+                                  "object",
+                                  "null"
+                                ],
+                                "properties": {
+                                  "values": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 30
+                                    },
+                                    "minItems": 1,
+                                    "maxItems": 10
+                                  },
+                                  "certainty": {
+                                    "type": "string",
+                                    "enum": [
+                                      "certain",
+                                      "ambiguous"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "values",
+                                  "certainty"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "required": [
+                              "standard",
+                              "feature",
+                              "observed",
+                              "expected"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "maxItems": 20
+                        },
+                        "context": {
+                          "type": "object",
+                          "properties": {
+                            "governingLemma": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "minLength": 1,
+                              "maxLength": 300
+                            },
+                            "governingRelation": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 100
+                            },
+                            "communicativeFunction": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "enum": [
+                                "request",
+                                "question",
+                                "answer",
+                                "description",
+                                "narration",
+                                "clarification",
+                                "repair",
+                                "other",
+                                null
+                              ]
+                            },
+                            "description": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "minLength": 1,
+                              "maxLength": 1000
+                            }
+                          },
+                          "required": [
+                            "governingLemma",
+                            "governingRelation",
+                            "communicativeFunction",
+                            "description"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "learningTargetIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "maxItems": 10
+                        },
+                        "confidence": {
+                          "type": "object",
+                          "properties": {
+                            "existence": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            },
+                            "classification": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            }
+                          },
+                          "required": [
+                            "existence",
+                            "classification"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "uncertaintyReasons": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "ambiguous_surface_form",
+                              "multiple_valid_analyses",
+                              "insufficient_context",
+                              "transcription_uncertain",
+                              "audio_uncertain",
+                              "taxonomy_unavailable"
+                            ]
+                          },
+                          "maxItems": 10
+                        }
+                      },
+                      "required": [
+                        "taxonomyId",
+                        "taxonomyVersion",
+                        "targetLanguage",
+                        "phenomenon",
+                        "affectedUnit",
+                        "repair",
+                        "featureComparisons",
+                        "context",
+                        "learningTargetIds",
+                        "confidence",
+                        "uncertaintyReasons"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "observedForm": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "expectedForm": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "explanation": {
+                      "type": "string"
+                    },
+                    "confidence": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "importance": {
+                      "type": "string",
+                      "enum": [
+                        "low",
+                        "medium",
+                        "high"
+                      ]
+                    },
+                    "disposition": {
+                      "type": "string",
+                      "enum": [
+                        "accepted",
+                        "rejected",
+                        "uncertain",
+                        "merged"
+                      ]
+                    },
+                    "dispositionReason": {
+                      "type": "string"
+                    },
+                    "requiresAudioVerification": {
+                      "type": "boolean"
+                    },
+                    "uncertaintyReasons": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "live_evaluation_disagreement",
+                          "low_transcription_confidence",
+                          "overlapping_speech",
+                          "self_correction",
+                          "code_switching",
+                          "truncated_audio",
+                          "acoustic_distinction",
+                          "missing_audio",
+                          "ambiguous_evidence"
+                        ]
+                      }
+                    },
+                    "evidence": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": {}
+                      }
+                    },
+                    "audioVerification": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "additionalProperties": {}
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "findingKind",
+                    "assessment",
+                    "utterance",
+                    "intendedMeaning",
+                    "annotations",
+                    "type",
+                    "classification",
+                    "observedForm",
+                    "expectedForm",
+                    "explanation",
+                    "confidence",
+                    "importance",
+                    "disposition",
+                    "dispositionReason",
+                    "requiresAudioVerification",
+                    "uncertaintyReasons",
+                    "evidence",
+                    "audioVerification"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "observations": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "sourceProposalId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "grammar",
+                        "vocabulary_gap",
+                        "word_choice",
+                        "syntax",
+                        "pragmatics",
+                        "discourse",
+                        "comprehension",
+                        "fluency",
+                        "pronunciation",
+                        "successful_reuse"
+                      ]
+                    },
+                    "classification": {
+                      "type": "object",
+                      "properties": {
+                        "taxonomyId": {
+                          "type": "string",
+                          "enum": [
+                            "linguistic-phenomena-v1"
+                          ]
+                        },
+                        "taxonomyVersion": {
+                          "type": "number",
+                          "enum": [
+                            1
+                          ]
+                        },
+                        "targetLanguage": {
+                          "type": "string",
+                          "minLength": 2,
+                          "maxLength": 35,
+                          "pattern": "^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$"
+                        },
+                        "phenomenon": {
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "status": {
+                                  "type": "string",
+                                  "enum": [
+                                    "classified"
+                                  ]
+                                },
+                                "primaryId": {
+                                  "type": "string"
+                                },
+                                "relatedIds": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  },
+                                  "maxItems": 5
+                                }
+                              },
+                              "required": [
+                                "status",
+                                "primaryId",
+                                "relatedIds"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "status": {
+                                  "type": "string",
+                                  "enum": [
+                                    "ambiguous"
+                                  ]
+                                },
+                                "candidateIds": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  },
+                                  "minItems": 2,
+                                  "maxItems": 5
+                                },
+                                "reason": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 1000
+                                }
+                              },
+                              "required": [
+                                "status",
+                                "candidateIds",
+                                "reason"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "status": {
+                                  "type": "string",
+                                  "enum": [
+                                    "unclassified"
+                                  ]
+                                },
+                                "reason": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 1000
+                                }
+                              },
+                              "required": [
+                                "status",
+                                "reason"
+                              ],
+                              "additionalProperties": false
+                            }
+                          ]
+                        },
+                        "affectedUnit": {
+                          "type": "object",
+                          "properties": {
+                            "surface": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "minLength": 1,
+                              "maxLength": 2000
+                            },
+                            "lemma": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "minLength": 1,
+                              "maxLength": 300
+                            },
+                            "upos": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "enum": [
+                                "ADJ",
+                                "ADP",
+                                "ADV",
+                                "AUX",
+                                "CCONJ",
+                                "DET",
+                                "INTJ",
+                                "NOUN",
+                                "NUM",
+                                "PART",
+                                "PRON",
+                                "PROPN",
+                                "PUNCT",
+                                "SCONJ",
+                                "SYM",
+                                "VERB",
+                                "X",
+                                null
+                              ]
+                            },
+                            "dependencyRelation": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 100
+                            },
+                            "headLemma": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "minLength": 1,
+                              "maxLength": 300
+                            }
+                          },
+                          "required": [
+                            "surface",
+                            "lemma",
+                            "upos",
+                            "dependencyRelation",
+                            "headLemma"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "repair": {
+                          "type": "object",
+                          "properties": {
+                            "operation": {
+                              "type": "string",
+                              "enum": [
+                                "substitution",
+                                "insertion",
+                                "deletion",
+                                "reordering",
+                                "feature_realization",
+                                "selection",
+                                "production_gap",
+                                "pronunciation",
+                                "other"
+                              ]
+                            },
+                            "observedForm": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "minLength": 1,
+                              "maxLength": 2000
+                            },
+                            "expectedForms": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 2000
+                              },
+                              "maxItems": 10
+                            },
+                            "intendedMeaning": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "minLength": 1,
+                              "maxLength": 2000
+                            }
+                          },
+                          "required": [
+                            "operation",
+                            "observedForm",
+                            "expectedForms",
+                            "intendedMeaning"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "featureComparisons": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "standard": {
+                                "type": "string",
+                                "enum": [
+                                  "UD_V2"
+                                ]
+                              },
+                              "feature": {
+                                "type": "string",
+                                "enum": [
+                                  "Aspect",
+                                  "Case",
+                                  "Definite",
+                                  "Degree",
+                                  "Gender",
+                                  "Mood",
+                                  "Number",
+                                  "Person",
+                                  "Polarity",
+                                  "Polite",
+                                  "PronType",
+                                  "Tense",
+                                  "VerbForm",
+                                  "Voice"
+                                ]
+                              },
+                              "observed": {
+                                "type": [
+                                  "object",
+                                  "null"
+                                ],
+                                "properties": {
+                                  "values": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 30
+                                    },
+                                    "minItems": 1,
+                                    "maxItems": 10
+                                  },
+                                  "certainty": {
+                                    "type": "string",
+                                    "enum": [
+                                      "certain",
+                                      "ambiguous"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "values",
+                                  "certainty"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "expected": {
+                                "type": [
+                                  "object",
+                                  "null"
+                                ],
+                                "properties": {
+                                  "values": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 30
+                                    },
+                                    "minItems": 1,
+                                    "maxItems": 10
+                                  },
+                                  "certainty": {
+                                    "type": "string",
+                                    "enum": [
+                                      "certain",
+                                      "ambiguous"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "values",
+                                  "certainty"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "required": [
+                              "standard",
+                              "feature",
+                              "observed",
+                              "expected"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "maxItems": 20
+                        },
+                        "context": {
+                          "type": "object",
+                          "properties": {
+                            "governingLemma": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "minLength": 1,
+                              "maxLength": 300
+                            },
+                            "governingRelation": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 100
+                            },
+                            "communicativeFunction": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "enum": [
+                                "request",
+                                "question",
+                                "answer",
+                                "description",
+                                "narration",
+                                "clarification",
+                                "repair",
+                                "other",
+                                null
+                              ]
+                            },
+                            "description": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "minLength": 1,
+                              "maxLength": 1000
+                            }
+                          },
+                          "required": [
+                            "governingLemma",
+                            "governingRelation",
+                            "communicativeFunction",
+                            "description"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "learningTargetIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "maxItems": 10
+                        },
+                        "confidence": {
+                          "type": "object",
+                          "properties": {
+                            "existence": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            },
+                            "classification": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            }
+                          },
+                          "required": [
+                            "existence",
+                            "classification"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "uncertaintyReasons": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "ambiguous_surface_form",
+                              "multiple_valid_analyses",
+                              "insufficient_context",
+                              "transcription_uncertain",
+                              "audio_uncertain",
+                              "taxonomy_unavailable"
+                            ]
+                          },
+                          "maxItems": 10
+                        }
+                      },
+                      "required": [
+                        "taxonomyId",
+                        "taxonomyVersion",
+                        "targetLanguage",
+                        "phenomenon",
+                        "affectedUnit",
+                        "repair",
+                        "featureComparisons",
+                        "context",
+                        "learningTargetIds",
+                        "confidence",
+                        "uncertaintyReasons"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "annotations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "type": {
+                            "type": "string",
+                            "enum": [
+                              "grammar",
+                              "vocabulary_gap",
+                              "word_choice",
+                              "syntax",
+                              "pragmatics",
+                              "discourse",
+                              "comprehension",
+                              "fluency",
+                              "pronunciation",
+                              "successful_reuse"
+                            ]
+                          },
+                          "classification": {
+                            "type": "object",
+                            "properties": {
+                              "taxonomyId": {
+                                "type": "string",
+                                "enum": [
+                                  "linguistic-phenomena-v1"
+                                ]
+                              },
+                              "taxonomyVersion": {
+                                "type": "number",
+                                "enum": [
+                                  1
+                                ]
+                              },
+                              "targetLanguage": {
+                                "type": "string",
+                                "minLength": 2,
+                                "maxLength": 35,
+                                "pattern": "^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$"
+                              },
+                              "phenomenon": {
+                                "oneOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "status": {
+                                        "type": "string",
+                                        "enum": [
+                                          "classified"
+                                        ]
+                                      },
+                                      "primaryId": {
+                                        "type": "string"
+                                      },
+                                      "relatedIds": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        },
+                                        "maxItems": 5
+                                      }
+                                    },
+                                    "required": [
+                                      "status",
+                                      "primaryId",
+                                      "relatedIds"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "status": {
+                                        "type": "string",
+                                        "enum": [
+                                          "ambiguous"
+                                        ]
+                                      },
+                                      "candidateIds": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        },
+                                        "minItems": 2,
+                                        "maxItems": 5
+                                      },
+                                      "reason": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 1000
+                                      }
+                                    },
+                                    "required": [
+                                      "status",
+                                      "candidateIds",
+                                      "reason"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "status": {
+                                        "type": "string",
+                                        "enum": [
+                                          "unclassified"
+                                        ]
+                                      },
+                                      "reason": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 1000
+                                      }
+                                    },
+                                    "required": [
+                                      "status",
+                                      "reason"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                ]
+                              },
+                              "affectedUnit": {
+                                "type": "object",
+                                "properties": {
+                                  "surface": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "minLength": 1,
+                                    "maxLength": 2000
+                                  },
+                                  "lemma": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "minLength": 1,
+                                    "maxLength": 300
+                                  },
+                                  "upos": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "enum": [
+                                      "ADJ",
+                                      "ADP",
+                                      "ADV",
+                                      "AUX",
+                                      "CCONJ",
+                                      "DET",
+                                      "INTJ",
+                                      "NOUN",
+                                      "NUM",
+                                      "PART",
+                                      "PRON",
+                                      "PROPN",
+                                      "PUNCT",
+                                      "SCONJ",
+                                      "SYM",
+                                      "VERB",
+                                      "X",
+                                      null
+                                    ]
+                                  },
+                                  "dependencyRelation": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "maxLength": 100
+                                  },
+                                  "headLemma": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "minLength": 1,
+                                    "maxLength": 300
+                                  }
+                                },
+                                "required": [
+                                  "surface",
+                                  "lemma",
+                                  "upos",
+                                  "dependencyRelation",
+                                  "headLemma"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "repair": {
+                                "type": "object",
+                                "properties": {
+                                  "operation": {
+                                    "type": "string",
+                                    "enum": [
+                                      "substitution",
+                                      "insertion",
+                                      "deletion",
+                                      "reordering",
+                                      "feature_realization",
+                                      "selection",
+                                      "production_gap",
+                                      "pronunciation",
+                                      "other"
+                                    ]
+                                  },
+                                  "observedForm": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "minLength": 1,
+                                    "maxLength": 2000
+                                  },
+                                  "expectedForms": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 2000
+                                    },
+                                    "maxItems": 10
+                                  },
+                                  "intendedMeaning": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "minLength": 1,
+                                    "maxLength": 2000
+                                  }
+                                },
+                                "required": [
+                                  "operation",
+                                  "observedForm",
+                                  "expectedForms",
+                                  "intendedMeaning"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "featureComparisons": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "standard": {
+                                      "type": "string",
+                                      "enum": [
+                                        "UD_V2"
+                                      ]
+                                    },
+                                    "feature": {
+                                      "type": "string",
+                                      "enum": [
+                                        "Aspect",
+                                        "Case",
+                                        "Definite",
+                                        "Degree",
+                                        "Gender",
+                                        "Mood",
+                                        "Number",
+                                        "Person",
+                                        "Polarity",
+                                        "Polite",
+                                        "PronType",
+                                        "Tense",
+                                        "VerbForm",
+                                        "Voice"
+                                      ]
+                                    },
+                                    "observed": {
+                                      "type": [
+                                        "object",
+                                        "null"
+                                      ],
+                                      "properties": {
+                                        "values": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 30
+                                          },
+                                          "minItems": 1,
+                                          "maxItems": 10
+                                        },
+                                        "certainty": {
+                                          "type": "string",
+                                          "enum": [
+                                            "certain",
+                                            "ambiguous"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "values",
+                                        "certainty"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "expected": {
+                                      "type": [
+                                        "object",
+                                        "null"
+                                      ],
+                                      "properties": {
+                                        "values": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 30
+                                          },
+                                          "minItems": 1,
+                                          "maxItems": 10
+                                        },
+                                        "certainty": {
+                                          "type": "string",
+                                          "enum": [
+                                            "certain",
+                                            "ambiguous"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "values",
+                                        "certainty"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  },
+                                  "required": [
+                                    "standard",
+                                    "feature",
+                                    "observed",
+                                    "expected"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "maxItems": 20
+                              },
+                              "context": {
+                                "type": "object",
+                                "properties": {
+                                  "governingLemma": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "minLength": 1,
+                                    "maxLength": 300
+                                  },
+                                  "governingRelation": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "maxLength": 100
+                                  },
+                                  "communicativeFunction": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "enum": [
+                                      "request",
+                                      "question",
+                                      "answer",
+                                      "description",
+                                      "narration",
+                                      "clarification",
+                                      "repair",
+                                      "other",
+                                      null
+                                    ]
+                                  },
+                                  "description": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "minLength": 1,
+                                    "maxLength": 1000
+                                  }
+                                },
+                                "required": [
+                                  "governingLemma",
+                                  "governingRelation",
+                                  "communicativeFunction",
+                                  "description"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "learningTargetIds": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "maxItems": 10
+                              },
+                              "confidence": {
+                                "type": "object",
+                                "properties": {
+                                  "existence": {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "maximum": 1
+                                  },
+                                  "classification": {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "maximum": 1
+                                  }
+                                },
+                                "required": [
+                                  "existence",
+                                  "classification"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "uncertaintyReasons": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "enum": [
+                                    "ambiguous_surface_form",
+                                    "multiple_valid_analyses",
+                                    "insufficient_context",
+                                    "transcription_uncertain",
+                                    "audio_uncertain",
+                                    "taxonomy_unavailable"
+                                  ]
+                                },
+                                "maxItems": 10
+                              }
+                            },
+                            "required": [
+                              "taxonomyId",
+                              "taxonomyVersion",
+                              "targetLanguage",
+                              "phenomenon",
+                              "affectedUnit",
+                              "repair",
+                              "featureComparisons",
+                              "context",
+                              "learningTargetIds",
+                              "confidence",
+                              "uncertaintyReasons"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "explanation": {
+                            "type": "string"
+                          },
+                          "confidence": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          },
+                          "disposition": {
+                            "type": "string",
+                            "enum": [
+                              "accepted",
+                              "rejected",
+                              "uncertain"
+                            ]
+                          },
+                          "dispositionReason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "type",
+                          "classification",
+                          "explanation",
+                          "confidence",
+                          "disposition",
+                          "dispositionReason"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "observedForm": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "expectedForm": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "explanation": {
+                      "type": "string"
+                    },
+                    "confidence": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "importance": {
+                      "type": "string",
+                      "enum": [
+                        "low",
+                        "medium",
+                        "high"
+                      ]
+                    },
+                    "evidence": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": {}
+                      }
+                    },
+                    "recommendedForReview": {
+                      "type": "boolean"
+                    },
+                    "priorityRank": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 1,
+                      "maximum": 4
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "sourceProposalId",
+                    "type",
+                    "classification",
+                    "annotations",
+                    "observedForm",
+                    "expectedForm",
+                    "explanation",
+                    "confidence",
+                    "importance",
+                    "evidence",
+                    "recommendedForReview",
+                    "priorityRank"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "stageTraces": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "stage": {
+                      "type": "string",
+                      "enum": [
+                        "transcription",
+                        "evidence_preparation",
+                        "audio_discovery",
+                        "text_discovery",
+                        "candidate_merge",
+                        "linguistic_adjudication",
+                        "proposal_generation",
+                        "audio_verification",
+                        "adjudication",
+                        "recommendation_selection"
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "completed",
+                        "failed",
+                        "skipped"
+                      ]
+                    },
+                    "configuration": {
+                      "type": "object",
+                      "additionalProperties": {}
+                    },
+                    "output": {
+                      "type": "object",
+                      "additionalProperties": {}
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "stage",
+                    "status",
+                    "configuration",
+                    "output",
+                    "updatedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "feedback": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "proposalId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    },
+                    "annotationId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    },
+                    "verdict": {
+                      "type": "string",
+                      "enum": [
+                        "useful",
+                        "correct_but_unimportant",
+                        "incorrect",
+                        "missed_error"
+                      ]
+                    },
+                    "note": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "proposalId",
+                    "annotationId",
+                    "verdict",
+                    "note",
+                    "updatedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "id",
+              "version",
+              "status",
+              "strategyKey",
+              "purpose",
+              "publicationEligible",
+              "measurementEligible",
+              "policyKey",
+              "policySnapshot",
+              "promptOverlay",
+              "providerMetadata",
+              "failureCode",
+              "failureMessage",
+              "startedAt",
+              "completedAt",
+              "humanReviewStatus",
+              "representative",
+              "humanReviewNote",
+              "humanReviewedAt",
+              "createdAt",
+              "transcript",
+              "proposals",
+              "observations",
+              "stageTraces",
+              "feedback"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "sessionId",
+          "sessionStatus",
+          "evaluation"
+        ],
+        "additionalProperties": false
+      },
+      "EvaluationRerun": {
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "evaluationVersion": {
+            "type": "integer",
+            "exclusiveMinimum": 0
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "awaiting_evaluation"
+            ]
+          }
+        },
+        "required": [
+          "sessionId",
+          "evaluationVersion",
+          "status"
+        ],
+        "additionalProperties": false
+      },
+      "EvaluationRerunInput": {
+        "type": "object",
+        "properties": {
+          "strategyKey": {
+            "type": "string",
+            "enum": [
+              "transcript_first_v1",
+              "realtime_audio_v1",
+              "hybrid_audio_text_v1"
+            ],
+            "default": "transcript_first_v1"
+          },
+          "policyKey": {
+            "type": "string",
+            "enum": [
+              "balanced_v1",
+              "communication_first_v1"
+            ],
+            "default": "balanced_v1"
+          },
+          "promptOverlay": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 8000,
+            "default": null
+          },
+          "transcriptOverride": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "provenance": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "segments": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "turnId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "text": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 20000
+                    }
+                  },
+                  "required": [
+                    "turnId",
+                    "text"
+                  ],
+                  "additionalProperties": false
+                },
+                "minItems": 1,
+                "maxItems": 1000
+              }
+            },
+            "default": null,
+            "required": [
+              "provenance",
+              "segments"
+            ],
+            "additionalProperties": false
+          },
+          "replaySourceVersion": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "exclusiveMinimum": 0,
+            "default": null
+          }
+        },
+        "additionalProperties": false
+      },
+      "EvaluationVersions": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "version": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "queued",
+                    "transcribing",
+                    "analyzing",
+                    "verifying",
+                    "completed",
+                    "failed"
+                  ]
+                },
+                "policyKey": {
+                  "type": "string",
+                  "enum": [
+                    "balanced_v1",
+                    "communication_first_v1"
+                  ]
+                },
+                "strategyKey": {
+                  "type": "string"
+                },
+                "purpose": {
+                  "type": "string",
+                  "enum": [
+                    "learner",
+                    "diagnostic"
+                  ]
+                },
+                "publicationEligible": {
+                  "type": "boolean"
+                },
+                "measurementEligible": {
+                  "type": "boolean"
+                },
+                "humanReviewStatus": {
+                  "type": "string",
+                  "enum": [
+                    "unreviewed",
+                    "in_review",
+                    "reviewed"
+                  ]
+                },
+                "representative": {
+                  "type": "boolean"
+                },
+                "createdAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "completedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "id",
+                "version",
+                "status",
+                "policyKey",
+                "strategyKey",
+                "purpose",
+                "publicationEligible",
+                "measurementEligible",
+                "humanReviewStatus",
+                "representative",
+                "createdAt",
+                "completedAt"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "EvaluationPolicies": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "enum": [
+                    "balanced_v1",
+                    "communication_first_v1"
+                  ]
+                },
+                "label": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "key",
+                "label",
+                "description"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "EvaluationFeedbackInput": {
+        "type": "object",
+        "properties": {
+          "proposalId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "annotationId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "default": null
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "useful",
+              "correct_but_unimportant",
+              "incorrect",
+              "missed_error"
+            ]
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 4000,
+            "default": null
+          }
+        },
+        "required": [
+          "proposalId",
+          "verdict"
+        ],
+        "additionalProperties": false
+      },
+      "EvaluationFeedback": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "evaluationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "proposalId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "annotationId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "useful",
+              "correct_but_unimportant",
+              "incorrect",
+              "missed_error"
+            ]
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "evaluationId",
+          "proposalId",
+          "annotationId",
+          "verdict",
+          "note",
+          "updatedAt"
+        ],
+        "additionalProperties": false
+      },
+      "EvaluationHumanReviewInput": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "unreviewed",
+              "in_review",
+              "reviewed"
+            ]
+          },
+          "representative": {
+            "type": "boolean",
+            "default": false
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 4000,
+            "default": null
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "additionalProperties": false
+      },
+      "EvaluationHumanReview": {
+        "type": "object",
+        "properties": {
+          "evaluationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "unreviewed",
+              "in_review",
+              "reviewed"
+            ]
+          },
+          "representative": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reviewedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "evaluationId",
+          "status",
+          "representative",
+          "note",
+          "reviewedAt"
+        ],
+        "additionalProperties": false
+      },
+      "EvaluationTutorInput": {
+        "type": "object",
+        "properties": {
+          "segmentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "role": {
+                  "type": "string",
+                  "enum": [
+                    "user",
+                    "assistant"
+                  ]
+                },
+                "content": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 8000
+                }
+              },
+              "required": [
+                "role",
+                "content"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 1,
+            "maxItems": 12
+          }
+        },
+        "required": [
+          "segmentId",
+          "messages"
+        ],
+        "additionalProperties": false
+      },
+      "EvaluationTutor": {
+        "type": "object",
+        "properties": {
+          "answer": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8000
+          }
+        },
+        "required": [
+          "answer"
+        ],
+        "additionalProperties": false
       }
     },
     "parameters": {}
@@ -2066,6 +5523,111 @@
                     "phase"
                   ],
                   "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tasks": {
+      "post": {
+        "operationId": "createTask",
+        "summary": "Create a private roleplay task for the authenticated learner",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTaskInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created speaking task",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Task"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid task definition",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Learner profile not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "listTasks",
+        "summary": "List published speaking tasks",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Published tasks",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Task"
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
                 }
               }
             }
@@ -2166,51 +5728,6 @@
         }
       }
     },
-    "/v1/tasks": {
-      "get": {
-        "operationId": "listTasks",
-        "summary": "List published speaking tasks",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Published tasks",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "items": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/Task"
-                      }
-                    }
-                  },
-                  "required": [
-                    "items"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Authentication required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/v1/tasks/{taskId}": {
       "get": {
         "operationId": "getTask",
@@ -2276,6 +5793,37 @@
       }
     },
     "/v1/sessions": {
+      "get": {
+        "operationId": "listSessions",
+        "summary": "List recent sessions owned by the authenticated learner",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Owned session summaries",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sessions"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
       "post": {
         "operationId": "createSession",
         "summary": "Create an idempotent learner task session",
@@ -2433,6 +5981,104 @@
         }
       }
     },
+    "/v1/sessions/{sessionId}/evaluation/versions": {
+      "get": {
+        "operationId": "listSessionEvaluationVersions",
+        "summary": "List immutable evaluation versions for an owned session",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "sessionId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Evaluation version summaries",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluationVersions"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Session not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sessions/{sessionId}/evaluation/policies": {
+      "get": {
+        "operationId": "listEvaluationPolicies",
+        "summary": "List versioned evaluator policies available for experiments",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "sessionId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Available evaluation policies",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluationPolicies"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/sessions/{sessionId}/activate": {
       "post": {
         "operationId": "activateSession",
@@ -2496,6 +6142,170 @@
           },
           "409": {
             "description": "Concurrent session update",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sessions/{sessionId}/evaluation/{evaluationId}/feedback": {
+      "post": {
+        "operationId": "saveEvaluationFeedback",
+        "summary": "Save developer quality feedback separately from evaluation truth",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "sessionId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "evaluationId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EvaluationFeedbackInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Saved evaluation feedback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluationFeedback"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid feedback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Evaluation or proposal not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sessions/{sessionId}/evaluation/{evaluationId}/human-review": {
+      "post": {
+        "operationId": "setEvaluationHumanReview",
+        "summary": "Mark an evaluation version as reviewed or representative",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "sessionId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "evaluationId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EvaluationHumanReviewInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Saved human review status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluationHumanReview"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid human review status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Evaluation not found",
             "content": {
               "application/json": {
                 "schema": {
@@ -2908,6 +6718,836 @@
           },
           "409": {
             "description": "Concurrent session update",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sessions/{sessionId}/evaluation": {
+      "get": {
+        "operationId": "getSessionEvaluation",
+        "summary": "Poll the latest versioned evaluation for an owned session",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "sessionId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "required": false,
+            "name": "version",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Latest evaluation state and result when available",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionEvaluation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid session ID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Session not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sessions/{sessionId}/evaluation/rerun": {
+      "post": {
+        "operationId": "rerunSessionEvaluation",
+        "summary": "Queue a new evaluation version without destroying prior results",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "sessionId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EvaluationRerunInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "New evaluation version queued",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluationRerun"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Evaluation cannot be rerun from the current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Session not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Evaluation rerun conflicted with another command",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sessions/{sessionId}/evaluation/tutor": {
+      "post": {
+        "operationId": "askEvaluationTutor",
+        "summary": "Ask about one transcript segment from a completed review",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "sessionId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EvaluationTutorInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Grounded post-task tutor answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluationTutor"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Evaluation is incomplete or the question is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Session or transcript segment not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Evaluation tutor is temporarily unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sessions/{sessionId}/realtime/connection": {
+      "post": {
+        "operationId": "createRealtimeConnection",
+        "summary": "Mint short-lived connection material for an owned task session",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "sessionId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Short-lived realtime connection material",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "applicationSessionId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "clientSecret": {
+                      "type": "string"
+                    },
+                    "expiresAt": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "applicationSessionId",
+                    "clientSecret"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Session cannot be connected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Session not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sessions/{sessionId}/realtime/tools": {
+      "post": {
+        "operationId": "submitRealtimeToolCall",
+        "summary": "Validate and apply a realtime tutor tool request",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "sessionId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RealtimeToolCallInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Validated tool result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "accepted": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "duplicate": {
+                      "type": "boolean"
+                    },
+                    "eventType": {
+                      "type": "string",
+                      "enum": [
+                        "hint_used",
+                        "task_criterion_completed",
+                        "user_saved_vocabulary",
+                        "task_completion_requested",
+                        "language_switch"
+                      ]
+                    },
+                    "completionRequested": {
+                      "type": "boolean"
+                    },
+                    "providerCallId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "accepted",
+                    "duplicate",
+                    "eventType",
+                    "completionRequested",
+                    "providerCallId"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid tool call or session state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Session not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Concurrent session update",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sessions/{sessionId}/media": {
+      "get": {
+        "operationId": "listSessionMedia",
+        "summary": "List private media references for an owned session",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "sessionId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Session media references",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/MediaReference"
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Session not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sessions/{sessionId}/media/uploads": {
+      "post": {
+        "operationId": "createMediaUpload",
+        "summary": "Create a private pending media reference and upload URL",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "sessionId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "trackKind": {
+                    "type": "string",
+                    "enum": [
+                      "learner_audio",
+                      "tutor_audio"
+                    ]
+                  },
+                  "mediaType": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "audio/webm",
+                          "audio/mp4",
+                          "audio/m4a",
+                          "audio/ogg"
+                        ]
+                      },
+                      {
+                        "type": "string",
+                        "pattern": "^audio\\/[a-z0-9.+-]+$"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "trackKind",
+                  "mediaType"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Pending media reference and short-lived upload URL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MediaUpload"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid media request or session state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Session not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sessions/{sessionId}/media/{mediaId}/finalize": {
+      "post": {
+        "operationId": "finalizeMediaUpload",
+        "summary": "Verify and finalize an uploaded media object",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "sessionId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "mediaId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "byteLength": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 104857600
+                  },
+                  "durationMs": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 7200000
+                  },
+                  "checksumSha256": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^[a-f0-9]{64}$",
+                    "default": null
+                  },
+                  "timelineStartMs": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": -600000,
+                    "maximum": 7200000
+                  },
+                  "timelineAlignment": {
+                    "type": "string",
+                    "enum": [
+                      "exact",
+                      "estimated",
+                      "unknown"
+                    ]
+                  },
+                  "timelineAlignmentMethod": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "legacy_client_clock",
+                      "recorder_request",
+                      "recorder_start_bounds",
+                      "recorder_stop_duration_bounds",
+                      "native_sample_clock",
+                      null
+                    ]
+                  },
+                  "timelineUncertaintyMs": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 0,
+                    "maximum": 60000
+                  }
+                },
+                "required": [
+                  "byteLength",
+                  "durationMs",
+                  "timelineStartMs",
+                  "timelineAlignment",
+                  "timelineAlignmentMethod",
+                  "timelineUncertaintyMs"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Finalized media reference",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MediaReference"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid or unavailable media upload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Media reference not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sessions/{sessionId}/media/{mediaId}/playback": {
+      "get": {
+        "operationId": "getMediaPlayback",
+        "summary": "Create a short-lived playback URL for owned retained media",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "sessionId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "mediaId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Private media reference and short-lived playback URL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MediaPlayback"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Media reference not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Media is unavailable or expired",
             "content": {
               "application/json": {
                 "schema": {

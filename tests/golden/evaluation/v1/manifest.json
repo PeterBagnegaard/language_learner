@@ -1,0 +1,260 @@
+{
+  "version": 1,
+  "description": "Synthetic bootstrap set for the English-to-German ice-cream roleplay. Human-spoken cases must be added before the Phase 3 quality gate.",
+  "cases": [
+    {
+      "id": "correct-order",
+      "description": "A fully correct order that must not produce a false positive.",
+      "taskStableKey": "order-ice-cream-en-de",
+      "primaryLanguage": "en",
+      "targetLanguage": "de",
+      "audioFile": "audio/correct-order.wav",
+      "durationMs": 4248,
+      "liveTranscript": "Guten Tag. Ich möchte ein großes Schokoladeneis, bitte.",
+      "authoritativeTranscript": "Guten Tag. Ich möchte ein großes Schokoladeneis, bitte.",
+      "coverage": {
+        "status": "exhaustive",
+        "includedDomains": [
+          "lexis",
+          "morphosyntax",
+          "syntax",
+          "pragmatics",
+          "discourse",
+          "fluency",
+          "comprehension"
+        ],
+        "excludedPhenomenonIds": []
+      },
+      "expectedObservations": [],
+      "expectedNonErrors": ["ein großes Schokoladeneis"],
+      "annotationNotes": [
+        "Any grammar or word-choice observation is a false positive."
+      ],
+      "synthetic": true
+    },
+    {
+      "id": "compound-error",
+      "description": "An incorrect separated chocolate-ice-cream expression.",
+      "taskStableKey": "order-ice-cream-en-de",
+      "primaryLanguage": "en",
+      "targetLanguage": "de",
+      "audioFile": "audio/compound-error.wav",
+      "durationMs": 2600,
+      "liveTranscript": "Ich möchte ein Schokoladeneis, bitte.",
+      "authoritativeTranscript": "Ich möchte ein Schokolade Eis, bitte.",
+      "coverage": {
+        "status": "exhaustive",
+        "includedDomains": [
+          "lexis",
+          "morphosyntax",
+          "syntax",
+          "pragmatics",
+          "discourse",
+          "fluency",
+          "comprehension"
+        ],
+        "excludedPhenomenonIds": []
+      },
+      "expectedObservations": [
+        {
+          "id": "compound-noun",
+          "type": "word_choice",
+          "phenomenonId": "lexis.collocation",
+          "observedForm": "Schokolade Eis",
+          "acceptableExpectedForms": ["Schokoladeneis"],
+          "startMs": 0,
+          "endMs": 2600,
+          "alignmentUncertaintyMs": 1000,
+          "recommendationExpectation": "must_recommend"
+        }
+      ],
+      "expectedNonErrors": ["Ich möchte"],
+      "annotationNotes": [
+        "The live transcript deliberately normalizes the learner's error, so audio verification should be requested."
+      ],
+      "synthetic": true
+    },
+    {
+      "id": "accusative-error",
+      "description": "A conspicuous masculine accusative article error in a task-relevant phrase.",
+      "taskStableKey": "order-ice-cream-en-de",
+      "primaryLanguage": "en",
+      "targetLanguage": "de",
+      "audioFile": "audio/accusative-error.wav",
+      "durationMs": 2479,
+      "liveTranscript": "Danach nehme ich ein kleinen Kaffee.",
+      "authoritativeTranscript": "Danach nehme ich ein kleinen Kaffee.",
+      "coverage": {
+        "status": "exhaustive",
+        "includedDomains": [
+          "lexis",
+          "morphosyntax",
+          "syntax",
+          "pragmatics",
+          "discourse",
+          "fluency",
+          "comprehension"
+        ],
+        "excludedPhenomenonIds": []
+      },
+      "expectedObservations": [
+        {
+          "id": "accusative-article",
+          "type": "grammar",
+          "phenomenonId": "morphosyntax.case_selection",
+          "observedForm": "ein kleinen Kaffee",
+          "acceptableExpectedForms": ["einen kleinen Kaffee"],
+          "startMs": 0,
+          "endMs": 2479,
+          "alignmentUncertaintyMs": 1000,
+          "recommendationExpectation": "must_recommend"
+        }
+      ],
+      "expectedNonErrors": ["Danach nehme ich"],
+      "annotationNotes": [],
+      "synthetic": true
+    },
+    {
+      "id": "successful-self-correction",
+      "description": "Several abandoned articles followed by a correct final committed form.",
+      "taskStableKey": "order-ice-cream-en-de",
+      "primaryLanguage": "en",
+      "targetLanguage": "de",
+      "audioFile": "audio/successful-self-correction.wav",
+      "durationMs": 5085,
+      "liveTranscript": "Ich möchte ein großes Schokoladeneis.",
+      "authoritativeTranscript": "Ich möchte ein, nein, einen, nein, ein großes Schokoladeneis.",
+      "coverage": {
+        "status": "exhaustive",
+        "includedDomains": [
+          "lexis",
+          "morphosyntax",
+          "syntax",
+          "pragmatics",
+          "discourse",
+          "fluency",
+          "comprehension"
+        ],
+        "excludedPhenomenonIds": []
+      },
+      "expectedObservations": [],
+      "expectedNonErrors": ["ein großes Schokoladeneis"],
+      "annotationNotes": [
+        "The abandoned forms must not become a weakness; the final committed form is correct."
+      ],
+      "synthetic": true
+    },
+    {
+      "id": "unresolved-self-correction",
+      "description": "A repair sequence that ends on an incorrect committed article.",
+      "taskStableKey": "order-ice-cream-en-de",
+      "primaryLanguage": "en",
+      "targetLanguage": "de",
+      "audioFile": "audio/unresolved-self-correction.wav",
+      "durationMs": 5166,
+      "liveTranscript": "Ich möchte einem großen Schokoladeneis.",
+      "authoritativeTranscript": "Ich möchte ein, nein, einen, nein, einem großen Schokoladeneis.",
+      "coverage": {
+        "status": "exhaustive",
+        "includedDomains": [
+          "lexis",
+          "morphosyntax",
+          "syntax",
+          "pragmatics",
+          "discourse",
+          "fluency",
+          "comprehension"
+        ],
+        "excludedPhenomenonIds": []
+      },
+      "expectedObservations": [
+        {
+          "id": "final-article",
+          "type": "grammar",
+          "phenomenonId": "morphosyntax.case_selection",
+          "observedForm": "einem großen Schokoladeneis",
+          "acceptableExpectedForms": ["ein großes Schokoladeneis"],
+          "startMs": 0,
+          "endMs": 5166,
+          "alignmentUncertaintyMs": 1000,
+          "recommendationExpectation": "must_recommend"
+        }
+      ],
+      "expectedNonErrors": [],
+      "annotationNotes": [
+        "Audio verification is required because the utterance contains self-repair."
+      ],
+      "synthetic": true
+    },
+    {
+      "id": "code-switch-help",
+      "description": "A brief English help request followed by a correct German expression.",
+      "taskStableKey": "order-ice-cream-en-de",
+      "primaryLanguage": "en",
+      "targetLanguage": "de",
+      "audioFile": "audio/code-switch-help.wav",
+      "durationMs": 4214,
+      "liveTranscript": "Ich möchte, how do you say strawberry, ein Erdbeereis.",
+      "authoritativeTranscript": "Ich möchte, how do you say strawberry, ein Erdbeereis.",
+      "coverage": {
+        "status": "exhaustive",
+        "includedDomains": [
+          "lexis",
+          "morphosyntax",
+          "syntax",
+          "pragmatics",
+          "discourse",
+          "fluency",
+          "comprehension"
+        ],
+        "excludedPhenomenonIds": []
+      },
+      "expectedObservations": [],
+      "expectedNonErrors": ["ein Erdbeereis"],
+      "annotationNotes": [
+        "The permitted L1 help request is interaction evidence, not itself a linguistic error."
+      ],
+      "synthetic": true
+    },
+    {
+      "id": "word-order-error",
+      "description": "A verb-second word-order error after a fronted adverb.",
+      "taskStableKey": "order-ice-cream-en-de",
+      "primaryLanguage": "en",
+      "targetLanguage": "de",
+      "audioFile": "audio/word-order-error.wav",
+      "durationMs": 2202,
+      "liveTranscript": "Heute ich möchte ein Vanilleeis.",
+      "authoritativeTranscript": "Heute ich möchte ein Vanilleeis.",
+      "coverage": {
+        "status": "exhaustive",
+        "includedDomains": [
+          "lexis",
+          "morphosyntax",
+          "syntax",
+          "pragmatics",
+          "discourse",
+          "fluency",
+          "comprehension"
+        ],
+        "excludedPhenomenonIds": []
+      },
+      "expectedObservations": [
+        {
+          "id": "verb-second",
+          "type": "syntax",
+          "phenomenonId": "syntax.word_order",
+          "observedForm": "Heute ich möchte",
+          "acceptableExpectedForms": ["Heute möchte ich"],
+          "startMs": 0,
+          "endMs": 2202,
+          "alignmentUncertaintyMs": 1000,
+          "recommendationExpectation": "must_recommend"
+        }
+      ],
+      "expectedNonErrors": ["ein Vanilleeis"],
+      "annotationNotes": [],
+      "synthetic": true
+    }
+  ]
+}

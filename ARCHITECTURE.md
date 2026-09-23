@@ -90,6 +90,8 @@ The realtime path is optimized for:
 - conversational understanding;
 - anxiety reduction.
 
+It owns conversation and interaction evidence, not linguistic error discovery.
+
 The evaluation path is optimized for:
 
 - faithful evidence;
@@ -264,7 +266,6 @@ Initial event types:
 
 ```text
 hint_used
-learning_candidate
 task_criterion_completed
 user_saved_vocabulary
 task_completion_requested
@@ -313,6 +314,8 @@ grammar
 vocabulary_gap
 word_choice
 syntax
+pragmatics
+discourse
 comprehension
 fluency
 pronunciation
@@ -320,6 +323,19 @@ successful_reuse
 ```
 
 Pronunciation may exist in the schema before full pronunciation evaluation is implemented.
+
+Evaluation detection uses an utterance-level finding before creating an
+observation. One finding owns the evidence span, inferred communicative intent,
+assessment, and disposition. It may contain multiple independently classified
+annotations. An annotation identifies one linguistic phenomenon and may retain
+an optional internal repair hypothesis; that hypothesis is diagnostic evidence,
+not a canonical learner-facing correction. This avoids forcing interacting
+problems in one utterance into artificial one-error proposals.
+
+After adjudication, each accepted annotation becomes one atomic
+LearningObservation linked back to its containing finding and source annotation.
+The finding preserves utterance context; the atomic observation is the unit used
+for longitudinal measurement, pattern aggregation, and recommendation ranking.
 
 ### 5.9 LearningPattern
 
@@ -481,25 +497,7 @@ record_hint(
 )
 ```
 
-### 8.2 Candidate learning event
-
-```text
-record_learning_candidate(
-  turn_id,
-  candidate_type,
-  observed_text?,
-  suggested_text?,
-  concept?,
-  confidence,
-  start_timestamp_ms?,
-  end_timestamp_ms?,
-  impact?
-)
-```
-
-This event must never directly create a durable learner weakness.
-
-### 8.3 Task criterion event
+### 8.2 Task criterion event
 
 ```text
 mark_task_criterion_complete(
@@ -511,7 +509,7 @@ mark_task_criterion_complete(
 
 The backend should make this operation idempotent for the same criterion/session.
 
-### 8.4 Explicit vocabulary save
+### 8.3 Explicit vocabulary save
 
 ```text
 save_user_vocabulary(
@@ -525,7 +523,7 @@ save_user_vocabulary(
 
 This represents explicit learner intent.
 
-### 8.5 Task completion request
+### 8.4 Task completion request
 
 ```text
 complete_task(
@@ -602,9 +600,36 @@ The implementation may store:
 
 The domain model should not depend on one physical storage layout.
 
-### 10.2 Selective audio evaluation
+Every session-level track should store its signed start offset relative to a
+shared session timeline and an alignment quality (`exact`, `estimated`, or
+`unknown`). Historical tracks without an offset remain usable, but clients must
+not imply exact synchronization. Turn, transcript, proposal, and observation
+evidence timestamps use that same logical timeline.
 
-The evaluator should not need to run a full multimodal analysis over all session audio by default.
+MVP track offsets should be derived from platform recording clocks rather than
+audio-content analysis. Persist the derivation method and available timing
+uncertainty: recorder start bounds on web, a first-sample callback on native PCM
+capture, or recorder duration against bounded stop time. Automatic
+speech-activity/VAD calibration is deferred unless cross-platform measurements
+show that these estimates regularly exceed the acceptable review-seek tolerance.
+
+Private media playback uses an ownership-checked API operation that returns a
+short-lived signed object-storage URL. Clients never receive durable storage
+credentials or an unsigned public location; the signed URL may contain the
+opaque storage path required for direct playback. Playback URLs should support
+ordinary HTTP range requests so web and mobile can seek to evidence spans.
+The original retained object remains the evidentiary source. When that format
+is not reliably playable across supported clients, a background media adapter
+creates an AAC/MP4 playback derivative and records its state on the same media
+reference. The playback operation selects the derivative without exposing its
+object key. Derivatives inherit the source object's ownership, retention, and
+deletion lifecycle; conversion failure must leave the source untouched.
+
+### 10.2 Replaceable audio evaluation
+
+The production-default evaluator should not need to run a full multimodal
+analysis over all session audio until an audio-first strategy has demonstrated
+better evidence quality on representative conversations.
 
 Preferred pipeline:
 
@@ -632,6 +657,52 @@ Direct audio inspection is appropriate for:
 - fluency;
 - pauses;
 - self-correction.
+
+The `SessionEvaluationStrategy` boundary also permits an experimental
+chronological Realtime evaluator. That strategy receives tutor turns as text
+and learner turns as bounded audio excerpts plus independently produced
+evaluation text. It may use only the conversation, task events, and visual
+context available up to the active learner evidence window. A window may group
+adjacent recording fragments without crossing a completed tutor contribution;
+it retains every source turn and interval and marks overlap uncertainty.
+Provider function-call timing is diagnostic latency, not the source timestamp;
+the application-owned active evidence window identifies the evidence span.
+
+Realtime opportunity discovery is deliberately narrower than evaluation
+enrichment. It records evidence-grounded descriptions without corrections or
+taxonomy identifiers. A later provider-neutral stage must enrich, classify,
+adjudicate, and select recommendations before any learner observation is
+created. The transcript-first strategy remains selectable through
+configuration.
+
+The diagnostic `hybrid_audio_text_v1` strategy prepares one transcript artifact,
+then runs text discovery and blind active-window audio discovery concurrently.
+The audio request cannot receive the active transcript, corrections, human
+labels, or text-branch proposals. Both branches are causal: they receive only
+preceding context plus the active learner window. Their candidate union is
+adjudicated by a separately configurable text model before bounded acoustic
+resolution, deterministic validation, and recommendation selection. Both
+branches must complete; partial failure is visible rather than silently falling
+back. Hybrid runs are never publication-eligible.
+
+Hybrid discovery candidates are grouped into application-owned evidence episodes
+by learner source-turn identity before adjudication. One episode owns one learner
+passage and may yield one finding with several independently classified issues.
+Preceding turns are context-only; provider output and reassessment are validated
+against the active episode. Material audio/transcript disagreement applies to the
+whole episode so duplicate hypotheses cannot bypass acoustic verification.
+Independent episodes may be adjudicated concurrently under a snapshotted limit.
+
+For controlled diagnostic comparisons, a new hybrid version may replay the
+immutable transcript and discovery artifacts of a completed hybrid version from
+the same session. Both API and worker validate a hash of the retained turn/media
+identity; changed or incomplete evidence fails visibly. Replay provenance and
+the discovery-configuration hash are persisted. Later stages always rerun, and
+the result remains ineligible for learner publication.
+
+A corrected-transcript override is permitted only for diagnostic hybrid runs.
+It is provenance-labelled, scoped to learner turn IDs, and used as an ephemeral
+evaluation input. It cannot replace persisted live or evaluation transcripts.
 
 ### 10.3 Audio retention
 
@@ -663,7 +734,7 @@ Relevant learner patterns
 Optional targeted audio
 ```
 
-Suggested pipeline:
+Production transcript-first pipeline:
 
 ```text
 session ends
@@ -674,13 +745,15 @@ generate evaluation transcript
     ↓
 scan complete learner transcript
     ↓
-load realtime learning candidates
+contextual utterance scan against adjacent turns + task intent
+    ↓
+produce schema-constrained draft findings
+    ↓
+coverage audit across independent linguistic phenomena
     ↓
 load hints + task events
     ↓
-verify / reject / merge candidate observations
-    ↓
-discover missed observations
+verify / reject / merge findings against evidence
     ↓
 group related observations
     ↓
@@ -693,9 +766,54 @@ propose learner-pattern updates
 create ReviewItems
 ```
 
-### 11.1 Realtime candidates are hints, not truth
+Evaluation runs snapshot a versioned pedagogical policy and any bounded
+developer experiment overlay. The fixed evidence-grounding rules are not
+replaceable by that overlay. Persist a structured diagnostic trace for
+transcription, proposal generation, targeted audio verification, deterministic
+adjudication, and recommendation selection. Traces inherit session ownership
+and deletion rules and must not embed credentials or raw audio bytes.
 
-The evaluator must independently inspect the relevant evidence.
+Every run also has an immutable purpose and explicit publication eligibility.
+Learner evaluations may publish a review; diagnostic comparison runs may not
+change session state, publish a review, or update learner evidence. The current
+learner review is the highest-version completed eligible learner run, so a
+pending, failed, diagnostic, or late-finishing older run cannot hide it. The
+queued strategy and the provider/prompt/evidence snapshot are honored on retry
+rather than being replaced by a worker's current default.
+
+Transcript-first proposal generation uses an inspectable contextual scan followed by a coverage
+audit. The scan evaluates each learner utterance against the task and adjacent
+conversation turns, including whether a grammatical sentence performs the
+intended communicative function. The audit returns the complete replacement
+finding set, merging duplicate utterance findings and checking each problematic
+utterance for independently classifiable lexical, morphosyntactic, syntactic,
+pragmatic, discourse, fluency, and comprehension phenomena. Both pass outputs
+are retained inside the proposal-generation diagnostic trace; only the audited
+findings proceed to verification and adjudication.
+
+The coverage-audit trace records an explicit decision for every taxonomy domain
+on every learner utterance. This diagnostic distinguishes an examined
+`no_issue` decision from an omitted domain and is not itself learner evidence.
+
+Human quality feedback is separate from findings, annotations, observations,
+and learner state. Feedback may target either the whole finding or one
+annotation. An evaluation version may be marked as a representative reviewed
+conversation for later regression review, but that designation is not itself
+evaluation truth or an automatic golden score.
+
+Targeted audio verification records acoustic support independently for every
+annotation. It answers what was spoken, not whether that form is a linguistic
+issue. Blind extraction does not receive the disputed learner transcript or
+repair hypotheses; hypothesis-aware forced choice is a separate acoustic
+check. If acoustic evidence resolves the only uncertainty, the existing text
+provider may perform one bounded linguistic reassessment. Intent and
+classification ambiguity remain separate and are not promoted mechanically.
+
+### 11.1 Evaluation findings are not truth
+
+The evaluation model's utterance findings and their annotations must be checked
+against the relevant evidence and application rules before they become learning
+observations.
 
 Possible candidate states:
 
@@ -706,9 +824,10 @@ uncertain
 merged
 ```
 
-### 11.2 Evaluation should discover missed errors
+### 11.2 Evaluation discovers errors from complete evidence
 
-Evaluation must scan the complete learner transcript rather than only processing realtime candidates.
+Evaluation must scan the complete learner transcript. Realtime conversation does
+not perform linguistic error discovery.
 
 ### 11.3 Evaluation output is structured
 
@@ -718,14 +837,17 @@ Example:
 
 ```json
 {
-  "type": "grammar",
-  "concept_key": "german.accusative.masculine.indefinite_article",
+  "finding_kind": "error",
+  "utterance": "Welche Eis du hast?",
   "confidence": 0.97,
+  "annotations": [
+    { "phenomenon": "syntax.word_order", "confidence": 0.97 },
+    { "phenomenon": "morphosyntax.agreement", "confidence": 0.91 }
+  ],
   "evidence": [
     {
       "turn_id": "turn_018",
-      "observed": "ein Film",
-      "expected": "einen Film"
+      "transcript_excerpt": "Welche Eis du hast?"
     }
   ],
   "recommended_for_review": true
@@ -733,6 +855,10 @@ Example:
 ```
 
 Prose explanations can be generated from structured observations.
+
+The evaluator's initial explanation may remain concise. Complete corrections,
+natural alternatives, and detailed teaching can be generated interactively in
+the post-task tutor from the accepted observation and its conversation evidence.
 
 ---
 
@@ -1003,6 +1129,7 @@ Clients should own:
 - local interaction state;
 - displaying transcript and task progress;
 - displaying evaluation and review UI.
+- synchronized media playback and rendering backend-provided timeline evidence.
 
 Clients should not own:
 
@@ -1072,7 +1199,7 @@ Implement:
 Implement:
 
 - evaluation transcription;
-- candidate verification;
+- evaluation-proposal verification;
 - full transcript analysis;
 - structured observations;
 - prioritized learning points.
@@ -1115,7 +1242,7 @@ The architecture is sufficient for the first product prototype when:
 2. a task is represented independently of any client;
 3. a session can stream realtime speech;
 4. session turns and structured events are persisted;
-5. hints and candidate learning events are captured;
+5. hints and interaction evidence are captured without realtime linguistic error analysis;
 6. task criteria are stored and evaluated;
 7. audio can be referenced by timestamp;
 8. live and evaluation transcripts are distinct concepts;

@@ -2,6 +2,8 @@
 
 Status: passed on web, iOS, and Android. The Phase 1 gate is open.
 
+This document preserves the historical Phase 0 transport spike. The in-memory spike endpoints and UI have since been replaced by the durable Phase 2 roleplay described in `docs/PHASE2_REALTIME_ROLEPLAY.md`.
+
 ## Scope
 
 This spike proves only the direct client-to-OpenAI transport decision. It does not implement a learner profile, task, evaluation, review, recording, or durable persistence.

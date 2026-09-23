@@ -1,0 +1,376 @@
+package __PACKAGE__
+
+import android.content.Context
+import android.media.AudioFormat
+import android.net.Uri
+import android.util.Log
+import java.io.File
+import java.io.RandomAccessFile
+import java.util.UUID
+import org.webrtc.audio.JavaAudioDeviceModule
+
+data class WebRtcPcmRecording(
+  val uri: String,
+  val byteLength: Int,
+  val durationMs: Int,
+  val sampleRate: Int,
+  val channelCount: Int,
+  val captureStartedAtEpochMs: Long,
+  val captureStartUncertaintyMs: Int,
+)
+
+data class WebRtcInputHealth(
+  val captureStarted: Boolean,
+  val sampleCount: Long,
+  val durationMs: Int,
+  val sampleRate: Int,
+  val channelCount: Int,
+  val rmsLevel: Double,
+  val peakLevel: Double,
+  val positiveZeroCrossingsPerSecond: Double,
+  val toneConsistency: Double,
+  val completedWindows: Int,
+)
+
+class WebRtcPcmRecorder private constructor(context: Context) :
+  JavaAudioDeviceModule.SamplesReadyCallback,
+  JavaAudioDeviceModule.AudioRecordErrorCallback,
+  JavaAudioDeviceModule.AudioRecordStateCallback {
+
+  companion object {
+    private const val TAG = "WebRtcPcmRecorder"
+    private const val WAV_HEADER_BYTES = 44
+    private const val HEALTH_CAPTURE_MS = 2_000
+    private const val HEALTH_WINDOW_MS = 250
+
+    @Volatile
+    private var instance: WebRtcPcmRecorder? = null
+
+    fun getInstance(context: Context): WebRtcPcmRecorder =
+      instance ?: synchronized(this) {
+        instance ?: WebRtcPcmRecorder(context.applicationContext).also { instance = it }
+      }
+  }
+
+  private val lock = Any()
+  private val recordingsDirectory = File(context.cacheDir, "realtime-recordings")
+  private var output: RandomAccessFile? = null
+  private var recordingFile: File? = null
+  private var dataBytes = 0L
+  private var sampleRate = 0
+  private var channelCount = 0
+  private var audioFormat = 0
+  private var captureStartedAtEpochMs = 0L
+  private var captureStartUncertaintyMs = 0
+  private var failure: RecorderFailure? = null
+  private var healthSampleCount = 0L
+  private var healthSumSquares = 0.0
+  private var healthPeak = 0
+  private var healthPositiveCrossings = 0L
+  private var healthPreviousSample: Int? = null
+  private var healthWindowSamples = 0
+  private var healthWindowCrossings = 0
+  private val healthWindowCrossingCounts = mutableListOf<Int>()
+
+  fun arm(): String = synchronized(lock) {
+    if (output != null) throw RecorderFailure("E_RECORDER_ACTIVE", "A WebRTC recording is already active")
+    recordingsDirectory.mkdirs()
+    if (!recordingsDirectory.isDirectory) {
+      throw RecorderFailure("E_RECORDER_OPEN", "Could not create the recording cache directory")
+    }
+
+    val file = File(recordingsDirectory, "learner-${UUID.randomUUID()}.wav")
+    try {
+      output = RandomAccessFile(file, "rw").apply {
+        setLength(0)
+        write(ByteArray(WAV_HEADER_BYTES))
+      }
+    } catch (error: Exception) {
+      Log.e(TAG, "E_RECORDER_OPEN Could not open PCM recording", error)
+      throw RecorderFailure("E_RECORDER_OPEN", "Could not open the WebRTC recording", error)
+    }
+    recordingFile = file
+    dataBytes = 0
+    sampleRate = 0
+    channelCount = 0
+    audioFormat = 0
+    captureStartedAtEpochMs = 0L
+    captureStartUncertaintyMs = 0
+    failure = null
+    resetHealth()
+    Log.i(TAG, "RECORDER_ARMED")
+    Uri.fromFile(file).toString()
+  }
+
+  fun stop(): WebRtcPcmRecording = synchronized(lock) {
+    val file = recordingFile
+      ?: throw RecorderFailure("E_RECORDER_NOT_ACTIVE", "No WebRTC recording is active")
+    failure?.let { storedFailure ->
+      closeAndReset(deleteFile = true)
+      throw storedFailure
+    }
+    if (dataBytes == 0L || sampleRate <= 0 || channelCount <= 0) {
+      Log.e(TAG, "E_RECORDER_NO_AUDIO No WebRTC PCM samples were captured")
+      closeAndReset(deleteFile = true)
+      throw RecorderFailure("E_RECORDER_NO_AUDIO", "No microphone audio was captured by WebRTC")
+    }
+
+    val bytesPerSample = 2
+    val byteRate = sampleRate * channelCount * bytesPerSample
+    val durationMs = ((dataBytes * 1_000L) / byteRate).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+    try {
+      output?.let { wav ->
+        writeWavHeader(wav, dataBytes, sampleRate, channelCount, bytesPerSample * 8)
+        wav.fd.sync()
+        wav.close()
+      }
+    } catch (error: Exception) {
+      Log.e(TAG, "E_RECORDER_FINALIZE Could not finalize PCM recording", error)
+      closeAndReset(deleteFile = true)
+      throw RecorderFailure("E_RECORDER_FINALIZE", "Could not finalize the WebRTC recording", error)
+    }
+
+    val result = WebRtcPcmRecording(
+      uri = Uri.fromFile(file).toString(),
+      byteLength = (dataBytes + WAV_HEADER_BYTES).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
+      durationMs = durationMs,
+      sampleRate = sampleRate,
+      channelCount = channelCount,
+      captureStartedAtEpochMs = captureStartedAtEpochMs,
+      captureStartUncertaintyMs = captureStartUncertaintyMs,
+    )
+    Log.i(
+      TAG,
+      "RECORDER_FINALIZED bytes=${result.byteLength} durationMs=${result.durationMs} sampleRate=${result.sampleRate} channels=${result.channelCount}",
+    )
+    reset()
+    result
+  }
+
+  fun inspectInputHealth(): WebRtcInputHealth = synchronized(lock) {
+    val durationMs = if (sampleRate > 0) {
+      ((healthSampleCount * 1_000L) / sampleRate).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+    } else {
+      0
+    }
+    val rmsLevel = if (healthSampleCount > 0) {
+      kotlin.math.sqrt(healthSumSquares / healthSampleCount) / Short.MAX_VALUE.toDouble()
+    } else {
+      0.0
+    }
+    val durationSeconds = durationMs / 1_000.0
+    val crossingsPerSecond = if (durationSeconds > 0) {
+      healthPositiveCrossings / durationSeconds
+    } else {
+      0.0
+    }
+    val meanWindowCrossings = healthWindowCrossingCounts.average().takeUnless { it.isNaN() } ?: 0.0
+    val toneConsistency = if (meanWindowCrossings > 0 && healthWindowCrossingCounts.size >= 2) {
+      val variance = healthWindowCrossingCounts.sumOf {
+        val difference = it - meanWindowCrossings
+        difference * difference
+      } / healthWindowCrossingCounts.size
+      (1.0 - kotlin.math.sqrt(variance) / meanWindowCrossings).coerceIn(0.0, 1.0)
+    } else {
+      0.0
+    }
+    WebRtcInputHealth(
+      captureStarted = sampleRate > 0,
+      sampleCount = healthSampleCount,
+      durationMs = durationMs,
+      sampleRate = sampleRate,
+      channelCount = channelCount,
+      rmsLevel = rmsLevel,
+      peakLevel = healthPeak / 32768.0,
+      positiveZeroCrossingsPerSecond = crossingsPerSecond,
+      toneConsistency = toneConsistency,
+      completedWindows = healthWindowCrossingCounts.size,
+    )
+  }
+
+  fun remove(uri: String) {
+    val file = File(Uri.parse(uri).path ?: throw RecorderFailure("E_RECORDER_REMOVE", "Invalid recording URI"))
+    if (file.parentFile?.canonicalFile != recordingsDirectory.canonicalFile) {
+      throw RecorderFailure("E_RECORDER_REMOVE", "Recording URI is outside the cache directory")
+    }
+    if (file.exists() && !file.delete()) {
+      throw RecorderFailure("E_RECORDER_REMOVE", "Could not remove the local recording")
+    }
+    Log.i(TAG, "RECORDER_REMOVED")
+  }
+
+  override fun onWebRtcAudioRecordSamplesReady(samples: JavaAudioDeviceModule.AudioSamples) {
+    synchronized(lock) {
+      val wav = output ?: return
+      if (failure != null) return
+      if (samples.audioFormat != AudioFormat.ENCODING_PCM_16BIT) {
+        fail("E_RECORDER_FORMAT", "WebRTC supplied an unsupported PCM format: ${samples.audioFormat}")
+        return
+      }
+      if (sampleRate == 0) {
+        sampleRate = samples.sampleRate
+        channelCount = samples.channelCount
+        audioFormat = samples.audioFormat
+        val bytesPerFrame = channelCount * 2
+        val frameCount = if (bytesPerFrame > 0) samples.data.size / bytesPerFrame else 0
+        val callbackSpanMs = if (sampleRate > 0) {
+          ((frameCount * 1_000L) / sampleRate).coerceAtLeast(1L).toInt()
+        } else {
+          1
+        }
+        captureStartedAtEpochMs = System.currentTimeMillis() - callbackSpanMs
+        captureStartUncertaintyMs = callbackSpanMs
+        Log.i(TAG, "PCM_CAPTURE_STARTED sampleRate=$sampleRate channels=$channelCount format=$audioFormat")
+      } else if (
+        sampleRate != samples.sampleRate ||
+        channelCount != samples.channelCount ||
+        audioFormat != samples.audioFormat
+      ) {
+        fail("E_RECORDER_FORMAT", "WebRTC PCM format changed during recording")
+        return
+      }
+
+      try {
+        wav.write(samples.data)
+        dataBytes += samples.data.size
+        inspectInitialSamples(samples.data)
+      } catch (error: Exception) {
+        fail("E_RECORDER_WRITE", "Could not write WebRTC PCM samples", error)
+      }
+    }
+  }
+
+  override fun onWebRtcAudioRecordInitError(errorMessage: String) {
+    synchronized(lock) { fail("E_WEBRTC_AUDIO_INIT", errorMessage) }
+  }
+
+  override fun onWebRtcAudioRecordStartError(
+    errorCode: JavaAudioDeviceModule.AudioRecordStartErrorCode,
+    errorMessage: String,
+  ) {
+    synchronized(lock) { fail("E_WEBRTC_AUDIO_START", "$errorCode: $errorMessage") }
+  }
+
+  override fun onWebRtcAudioRecordError(errorMessage: String) {
+    synchronized(lock) { fail("E_WEBRTC_AUDIO_RUNTIME", errorMessage) }
+  }
+
+  override fun onWebRtcAudioRecordStart() {
+    Log.i(TAG, "WEBRTC_AUDIO_CAPTURE_STARTED")
+  }
+
+  override fun onWebRtcAudioRecordStop() {
+    Log.i(TAG, "WEBRTC_AUDIO_CAPTURE_STOPPED")
+  }
+
+  private fun fail(code: String, message: String, cause: Throwable? = null) {
+    if (failure != null) return
+    failure = RecorderFailure(code, message, cause)
+    Log.e(TAG, "$code $message", cause)
+  }
+
+  private fun closeAndReset(deleteFile: Boolean) {
+    try {
+      output?.close()
+    } catch (error: Exception) {
+      Log.e(TAG, "E_RECORDER_CLOSE Could not close PCM recording", error)
+    }
+    if (deleteFile) recordingFile?.delete()
+    reset()
+  }
+
+  private fun reset() {
+    output = null
+    recordingFile = null
+    dataBytes = 0
+    sampleRate = 0
+    channelCount = 0
+    audioFormat = 0
+    captureStartedAtEpochMs = 0L
+    captureStartUncertaintyMs = 0
+    failure = null
+    resetHealth()
+  }
+
+  private fun inspectInitialSamples(data: ByteArray) {
+    if (sampleRate <= 0 || channelCount <= 0) return
+    val maximumSamples = sampleRate * HEALTH_CAPTURE_MS / 1_000L
+    val windowSize = (sampleRate * HEALTH_WINDOW_MS / 1_000).coerceAtLeast(1)
+    val frameBytes = channelCount * 2
+    var offset = 0
+    while (offset + 1 < data.size && healthSampleCount < maximumSamples) {
+      val sample = (data[offset + 1].toInt() shl 8) or (data[offset].toInt() and 0xff)
+      val absolute = kotlin.math.abs(sample).coerceAtMost(32768)
+      healthSumSquares += sample.toDouble() * sample.toDouble()
+      healthPeak = maxOf(healthPeak, absolute)
+      val previous = healthPreviousSample
+      if (previous != null && previous <= 0 && sample > 0) {
+        healthPositiveCrossings += 1
+        healthWindowCrossings += 1
+      }
+      healthPreviousSample = sample
+      healthSampleCount += 1
+      healthWindowSamples += 1
+      if (healthWindowSamples >= windowSize) {
+        healthWindowCrossingCounts.add(healthWindowCrossings)
+        healthWindowSamples = 0
+        healthWindowCrossings = 0
+      }
+      offset += frameBytes
+    }
+  }
+
+  private fun resetHealth() {
+    healthSampleCount = 0
+    healthSumSquares = 0.0
+    healthPeak = 0
+    healthPositiveCrossings = 0
+    healthPreviousSample = null
+    healthWindowSamples = 0
+    healthWindowCrossings = 0
+    healthWindowCrossingCounts.clear()
+  }
+
+  private fun writeWavHeader(
+    wav: RandomAccessFile,
+    pcmBytes: Long,
+    sampleRate: Int,
+    channels: Int,
+    bitsPerSample: Int,
+  ) {
+    val byteRate = sampleRate * channels * bitsPerSample / 8
+    val blockAlign = channels * bitsPerSample / 8
+    wav.seek(0)
+    wav.writeBytes("RIFF")
+    writeLittleEndianInt(wav, (pcmBytes + 36).toInt())
+    wav.writeBytes("WAVE")
+    wav.writeBytes("fmt ")
+    writeLittleEndianInt(wav, 16)
+    writeLittleEndianShort(wav, 1)
+    writeLittleEndianShort(wav, channels)
+    writeLittleEndianInt(wav, sampleRate)
+    writeLittleEndianInt(wav, byteRate)
+    writeLittleEndianShort(wav, blockAlign)
+    writeLittleEndianShort(wav, bitsPerSample)
+    wav.writeBytes("data")
+    writeLittleEndianInt(wav, pcmBytes.toInt())
+  }
+
+  private fun writeLittleEndianInt(file: RandomAccessFile, value: Int) {
+    file.write(value and 0xff)
+    file.write(value shr 8 and 0xff)
+    file.write(value shr 16 and 0xff)
+    file.write(value shr 24 and 0xff)
+  }
+
+  private fun writeLittleEndianShort(file: RandomAccessFile, value: Int) {
+    file.write(value and 0xff)
+    file.write(value shr 8 and 0xff)
+  }
+}
+
+class RecorderFailure(
+  val errorCode: String,
+  override val message: String,
+  cause: Throwable? = null,
+) : Exception(message, cause)

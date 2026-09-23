@@ -5,21 +5,41 @@ import { createAuthenticator } from './auth/authentication.js';
 import type { AppConfig } from './config.js';
 import { APP_DATABASE, DatabaseLifecycle } from './database.js';
 import { HealthController } from './health.controller.js';
+import { EvaluationController } from './evaluation/evaluation.controller.js';
+import { EvaluationQueryRepository } from './evaluation/evaluation.repository.js';
+import { EvaluationService } from './evaluation/evaluation.service.js';
+import { OpenAIEvaluationTutorProvider } from './evaluation/openai-evaluation-tutor.provider.js';
+import { MediaController } from './media/media.controller.js';
+import { MediaRepository } from './media/media.repository.js';
+import { MediaService } from './media/media.service.js';
+import { S3ObjectStorageProvider } from './media/object-storage.js';
 import { Phase1Controller } from './phase1/phase1.controller.js';
 import { Phase1Repository } from './phase1/phase1.repository.js';
 import { Phase1Service } from './phase1/phase1.service.js';
 import { OpenAIRealtimeProvider } from './realtime/openai-realtime.provider.js';
 import { RealtimeController } from './realtime/realtime.controller.js';
-import { SpikeSessionService } from './realtime/spike-session.service.js';
+import { RealtimeRoleplayService } from './realtime/realtime-roleplay.service.js';
 
 @Module({})
 export class AppModule {
   static register(config: AppConfig): DynamicModule {
     return {
       module: AppModule,
-      controllers: [HealthController, RealtimeController, Phase1Controller],
+      controllers: [
+        HealthController,
+        EvaluationController,
+        RealtimeController,
+        Phase1Controller,
+        MediaController,
+      ],
       providers: [
         { provide: 'APP_CONFIG', useValue: config },
+        {
+          provide: EvaluationQueryRepository,
+          useFactory: (connection: DatabaseConnection) =>
+            new EvaluationQueryRepository(connection),
+          inject: [APP_DATABASE],
+        },
         {
           provide: APP_DATABASE,
           useFactory: () => new DatabaseConnection(config.DATABASE_URL),
@@ -27,7 +47,13 @@ export class AppModule {
         {
           provide: Phase1Repository,
           useFactory: (connection: DatabaseConnection) =>
-            new Phase1Repository(connection),
+            new Phase1Repository(connection, config.EVALUATION_STRATEGY),
+          inject: [APP_DATABASE],
+        },
+        {
+          provide: MediaRepository,
+          useFactory: (connection: DatabaseConnection) =>
+            new MediaRepository(connection),
           inject: [APP_DATABASE],
         },
         { provide: AUTHENTICATOR, useValue: createAuthenticator(config) },
@@ -38,7 +64,17 @@ export class AppModule {
         AuthGuard,
         DatabaseLifecycle,
         Phase1Service,
-        SpikeSessionService,
+        EvaluationService,
+        {
+          provide: OpenAIEvaluationTutorProvider,
+          useFactory: () => new OpenAIEvaluationTutorProvider(config),
+        },
+        RealtimeRoleplayService,
+        MediaService,
+        {
+          provide: S3ObjectStorageProvider,
+          useFactory: () => new S3ObjectStorageProvider(config),
+        },
       ],
     };
   }

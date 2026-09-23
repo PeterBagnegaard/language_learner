@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { orderIceCreamEnDe } from '../task/fixtures.js';
 import { snapshotTask } from '../task/task.js';
 import type { SessionEvent } from './session-event.js';
-import { Session } from './session.js';
+import { evaluationRerunStatus, Session } from './session.js';
 
 function activeSession(): Session {
   const session = Session.create({
@@ -111,5 +111,12 @@ describe('Session', () => {
         },
       }),
     ).toThrow(/evidence turn does not exist/);
+  });
+});
+
+describe('evaluation rerun transition', () => {
+  it('allows only a completed evaluation to be queued again', () => {
+    expect(evaluationRerunStatus('review_ready')).toBe('awaiting_evaluation');
+    expect(() => evaluationRerunStatus('active')).toThrow(/review_ready/);
   });
 });

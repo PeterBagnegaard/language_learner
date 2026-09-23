@@ -18,7 +18,28 @@ const schema = z
     CLERK_AUTHORIZED_PARTIES: z.string().default('http://localhost:3000'),
     OPENAI_API_KEY: z.string().min(1).optional(),
     OPENAI_REALTIME_MODEL: z.string().min(1).default('gpt-realtime-2.1'),
+    OPENAI_REALTIME_TRANSCRIPTION_MODEL: z
+      .string()
+      .min(1)
+      .default('gpt-transcribe'),
+    OPENAI_EVALUATION_TUTOR_MODEL: z.string().min(1).default('gpt-5.4-mini'),
+    EVALUATION_STRATEGY: z
+      .enum([
+        'transcript_first_v1',
+        'realtime_audio_v1',
+        'hybrid_audio_text_v1',
+      ])
+      .default('hybrid_audio_text_v1'),
     AUDIO_RETENTION_DAYS: z.coerce.number().int().positive().default(30),
+    OBJECT_STORAGE_ENDPOINT: z.string().url().default('http://localhost:9000'),
+    OBJECT_STORAGE_PUBLIC_ENDPOINT: z.string().url().optional(),
+    OBJECT_STORAGE_REGION: z.string().min(1).default('us-east-1'),
+    OBJECT_STORAGE_BUCKET: z.string().min(3).default('language-learner-media'),
+    OBJECT_STORAGE_ACCESS_KEY: z.string().min(1).default('language_learner'),
+    OBJECT_STORAGE_SECRET_KEY: z
+      .string()
+      .min(1)
+      .default('local-development-only'),
     DATABASE_URL: z
       .string()
       .url()

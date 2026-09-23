@@ -5,11 +5,23 @@
   "engines": {
     "node": ">=24 <25"
   },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "ffmpeg-static"
+    ]
+  },
   "scripts": {
     "build": "turbo run build",
     "check": "turbo run check test",
     "db:migrate": "pnpm --filter @language-learner/database migrate",
-    "dev": "turbo run dev",
+    "dev": "pnpm dev:platform",
+    "dev:all": "turbo run dev",
+    "dev:platform": "turbo run dev --filter=@language-learner/api --filter=@language-learner/web --filter=@language-learner/worker",
+    "dev:start": "./scripts/start-local.sh",
+    "dev:worker": "pnpm --filter @language-learner/worker dev",
+    "evaluation:golden": "pnpm --filter @language-learner/worker golden",
+    "evaluation:run-session": "pnpm --filter @language-learner/worker run-session",
+    "media:normalize-session": "pnpm --filter @language-learner/worker normalize-session-media",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "generate:api": "pnpm --filter @language-learner/api generate:openapi && pnpm --filter @language-learner/api-client generate && pnpm --filter @language-learner/api-client build",

@@ -4,6 +4,6 @@ import { Controller, Get } from '@nestjs/common';
 export class HealthController {
   @Get('health')
   health() {
-    return { status: 'ok', phase: 1 };
+    return { status: 'ok', phase: 2 };
   }
 }

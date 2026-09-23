@@ -23,6 +23,7 @@ import { z } from 'zod';
 import { AuthGuard } from '../auth/auth.guard.js';
 import {
   createSessionInputSchema,
+  createTaskInputSchema,
   endSessionInputSchema,
   idempotencyKeySchema,
   learnerInputSchema,
@@ -55,13 +56,24 @@ export class Phase1Controller {
   }
 
   @Get('tasks')
-  async tasks() {
-    return { items: await this.phase1.listTasks() };
+  async tasks(@Req() request: FastifyRequest) {
+    return { items: await this.phase1.listTasks(this.subject(request)) };
+  }
+
+  @Post('tasks')
+  createTask(@Body() body: unknown, @Req() request: FastifyRequest) {
+    return this.call(() =>
+      this.phase1.createTask(
+        this.subject(request),
+        createTaskInputSchema.parse(body),
+      ),
+    );
   }
 
   @Get('tasks/:taskId')
-  async task(@Param('taskId') taskId: string) {
+  async task(@Param('taskId') taskId: string, @Req() request: FastifyRequest) {
     const task = await this.phase1.getTask(
+      this.subject(request),
       uuidPathParameterSchema.parse(taskId),
     );
     if (!task) throw new NotFoundException('Task not found');
@@ -84,6 +96,20 @@ export class Phase1Controller {
         ),
       );
     });
+  }
+
+  @Get('sessions')
+  async sessions(@Req() request: FastifyRequest) {
+    return {
+      items: (await this.phase1.listSessions(this.subject(request))).map(
+        (session) => ({
+          ...session,
+          startedAt: session.startedAt?.toISOString() ?? null,
+          endedAt: session.endedAt?.toISOString() ?? null,
+          createdAt: session.createdAt.toISOString(),
+        }),
+      ),
+    };
   }
 
   @Get('sessions/:sessionId')

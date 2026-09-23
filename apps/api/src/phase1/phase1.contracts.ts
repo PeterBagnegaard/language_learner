@@ -26,6 +26,30 @@ export const createSessionInputSchema = z.strictObject({
   taskId: z.string().uuid(),
 });
 
+const approximateLevelSchema = z.enum([
+  'beginner',
+  'elementary',
+  'intermediate',
+  'upper_intermediate',
+  'advanced',
+]);
+
+export const createTaskInputSchema = z.strictObject({
+  title: z.string().trim().min(3).max(120),
+  scenario: z.string().trim().min(10).max(1_000),
+  learnerRole: z.string().trim().min(2).max(120),
+  tutorRole: z.string().trim().min(2).max(120),
+  objective: z.string().trim().min(5).max(500),
+  approximateLevel: approximateLevelSchema,
+  criteria: z
+    .array(z.string().trim().min(3).max(300))
+    .min(1)
+    .max(8)
+    .refine((items) => new Set(items).size === items.length, {
+      message: 'Completion goals must be unique',
+    }),
+});
+
 export const idempotencyKeySchema = z.string().min(1).max(200);
 
 export const turnInputSchema = z.strictObject({
@@ -50,12 +74,6 @@ export const sessionEventInputSchema = z.discriminatedUnion('type', [
     type: z.literal('hint_used'),
     turnId: z.string().uuid().nullable().default(null),
     payload: hintUsedPayloadSchema,
-  }),
-  z.strictObject({
-    ...eventIdentity,
-    type: z.literal('learning_candidate'),
-    turnId: z.string().uuid(),
-    payload: learningCandidatePayloadSchema,
   }),
   z.strictObject({
     ...eventIdentity,
@@ -107,6 +125,7 @@ export const taskResponseSchema = z.strictObject({
   version: z.number().int().positive(),
   type: z.literal('roleplay'),
   title: z.string(),
+  scenario: z.string(),
   primaryLanguage: z.string(),
   targetLanguage: z.string(),
   approximateLevel: z.string(),
@@ -192,6 +211,20 @@ export const sessionResponseSchema = z.strictObject({
   turns: z.array(turnResponseSchema),
   events: z.array(sessionEventResponseSchema),
   completedCriterionIds: z.array(z.string().uuid()),
+});
+
+export const sessionListItemResponseSchema = z.strictObject({
+  id: z.string().uuid(),
+  taskTitle: z.string(),
+  status: sessionResponseSchema.shape.status,
+  taskOutcome: sessionResponseSchema.shape.taskOutcome,
+  startedAt: z.string().datetime().nullable(),
+  endedAt: z.string().datetime().nullable(),
+  createdAt: z.string().datetime(),
+});
+
+export const sessionListResponseSchema = z.strictObject({
+  items: z.array(sessionListItemResponseSchema),
 });
 
 export const eventIngestionResponseSchema = z.strictObject({

@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { ActivateSessionData, ActivateSessionErrors, ActivateSessionResponses, AddSessionTurnData, AddSessionTurnErrors, AddSessionTurnResponses, CreateSessionData, CreateSessionErrors, CreateSessionResponses, EndSessionData, EndSessionErrors, EndSessionResponses, GetHealthData, GetHealthResponses, GetLearnerProfileData, GetLearnerProfileErrors, GetLearnerProfileResponses, GetSessionData, GetSessionErrors, GetSessionResponses, GetTaskData, GetTaskErrors, GetTaskResponses, IngestSessionEventData, IngestSessionEventErrors, IngestSessionEventResponses, ListSessionEventsData, ListSessionEventsErrors, ListSessionEventsResponses, ListSessionTurnsData, ListSessionTurnsErrors, ListSessionTurnsResponses, ListTasksData, ListTasksErrors, ListTasksResponses, UpdateLearnerProfileData, UpdateLearnerProfileErrors, UpdateLearnerProfileResponses } from './types.gen';
+import type { ActivateSessionData, ActivateSessionErrors, ActivateSessionResponses, AddSessionTurnData, AddSessionTurnErrors, AddSessionTurnResponses, AskEvaluationTutorData, AskEvaluationTutorErrors, AskEvaluationTutorResponses, CreateMediaUploadData, CreateMediaUploadErrors, CreateMediaUploadResponses, CreateRealtimeConnectionData, CreateRealtimeConnectionErrors, CreateRealtimeConnectionResponses, CreateSessionData, CreateSessionErrors, CreateSessionResponses, CreateTaskData, CreateTaskErrors, CreateTaskResponses, EndSessionData, EndSessionErrors, EndSessionResponses, FinalizeMediaUploadData, FinalizeMediaUploadErrors, FinalizeMediaUploadResponses, GetHealthData, GetHealthResponses, GetLearnerProfileData, GetLearnerProfileErrors, GetLearnerProfileResponses, GetMediaPlaybackData, GetMediaPlaybackErrors, GetMediaPlaybackResponses, GetSessionData, GetSessionErrors, GetSessionEvaluationData, GetSessionEvaluationErrors, GetSessionEvaluationResponses, GetSessionResponses, GetTaskData, GetTaskErrors, GetTaskResponses, IngestSessionEventData, IngestSessionEventErrors, IngestSessionEventResponses, ListEvaluationPoliciesData, ListEvaluationPoliciesErrors, ListEvaluationPoliciesResponses, ListSessionEvaluationVersionsData, ListSessionEvaluationVersionsErrors, ListSessionEvaluationVersionsResponses, ListSessionEventsData, ListSessionEventsErrors, ListSessionEventsResponses, ListSessionMediaData, ListSessionMediaErrors, ListSessionMediaResponses, ListSessionsData, ListSessionsErrors, ListSessionsResponses, ListSessionTurnsData, ListSessionTurnsErrors, ListSessionTurnsResponses, ListTasksData, ListTasksErrors, ListTasksResponses, RerunSessionEvaluationData, RerunSessionEvaluationErrors, RerunSessionEvaluationResponses, SaveEvaluationFeedbackData, SaveEvaluationFeedbackErrors, SaveEvaluationFeedbackResponses, SetEvaluationHumanReviewData, SetEvaluationHumanReviewErrors, SetEvaluationHumanReviewResponses, SubmitRealtimeToolCallData, SubmitRealtimeToolCallErrors, SubmitRealtimeToolCallResponses, UpdateLearnerProfileData, UpdateLearnerProfileErrors, UpdateLearnerProfileResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -22,6 +22,28 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
  * Get service health and implementation phase
  */
 export const getHealth = <ThrowOnError extends boolean = false>(options?: Options<GetHealthData, ThrowOnError>): RequestResult<GetHealthResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetHealthResponses, unknown, ThrowOnError>({ url: '/health', ...options });
+
+/**
+ * List published speaking tasks
+ */
+export const listTasks = <ThrowOnError extends boolean = false>(options?: Options<ListTasksData, ThrowOnError>): RequestResult<ListTasksResponses, ListTasksErrors, ThrowOnError> => (options?.client ?? client).get<ListTasksResponses, ListTasksErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/tasks',
+    ...options
+});
+
+/**
+ * Create a private roleplay task for the authenticated learner
+ */
+export const createTask = <ThrowOnError extends boolean = false>(options?: Options<CreateTaskData, ThrowOnError>): RequestResult<CreateTaskResponses, CreateTaskErrors, ThrowOnError> => (options?.client ?? client).post<CreateTaskResponses, CreateTaskErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/tasks',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options?.headers
+    }
+});
 
 /**
  * Get the authenticated learner profile
@@ -46,20 +68,20 @@ export const updateLearnerProfile = <ThrowOnError extends boolean = false>(optio
 });
 
 /**
- * List published speaking tasks
- */
-export const listTasks = <ThrowOnError extends boolean = false>(options?: Options<ListTasksData, ThrowOnError>): RequestResult<ListTasksResponses, ListTasksErrors, ThrowOnError> => (options?.client ?? client).get<ListTasksResponses, ListTasksErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/v1/tasks',
-    ...options
-});
-
-/**
  * Get one published speaking task
  */
 export const getTask = <ThrowOnError extends boolean = false>(options: Options<GetTaskData, ThrowOnError>): RequestResult<GetTaskResponses, GetTaskErrors, ThrowOnError> => (options.client ?? client).get<GetTaskResponses, GetTaskErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/v1/tasks/{taskId}',
+    ...options
+});
+
+/**
+ * List recent sessions owned by the authenticated learner
+ */
+export const listSessions = <ThrowOnError extends boolean = false>(options?: Options<ListSessionsData, ThrowOnError>): RequestResult<ListSessionsResponses, ListSessionsErrors, ThrowOnError> => (options?.client ?? client).get<ListSessionsResponses, ListSessionsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/sessions',
     ...options
 });
 
@@ -86,12 +108,56 @@ export const getSession = <ThrowOnError extends boolean = false>(options: Option
 });
 
 /**
+ * List immutable evaluation versions for an owned session
+ */
+export const listSessionEvaluationVersions = <ThrowOnError extends boolean = false>(options: Options<ListSessionEvaluationVersionsData, ThrowOnError>): RequestResult<ListSessionEvaluationVersionsResponses, ListSessionEvaluationVersionsErrors, ThrowOnError> => (options.client ?? client).get<ListSessionEvaluationVersionsResponses, ListSessionEvaluationVersionsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/sessions/{sessionId}/evaluation/versions',
+    ...options
+});
+
+/**
+ * List versioned evaluator policies available for experiments
+ */
+export const listEvaluationPolicies = <ThrowOnError extends boolean = false>(options: Options<ListEvaluationPoliciesData, ThrowOnError>): RequestResult<ListEvaluationPoliciesResponses, ListEvaluationPoliciesErrors, ThrowOnError> => (options.client ?? client).get<ListEvaluationPoliciesResponses, ListEvaluationPoliciesErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/sessions/{sessionId}/evaluation/policies',
+    ...options
+});
+
+/**
  * Activate a created session
  */
 export const activateSession = <ThrowOnError extends boolean = false>(options: Options<ActivateSessionData, ThrowOnError>): RequestResult<ActivateSessionResponses, ActivateSessionErrors, ThrowOnError> => (options.client ?? client).post<ActivateSessionResponses, ActivateSessionErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/v1/sessions/{sessionId}/activate',
     ...options
+});
+
+/**
+ * Save developer quality feedback separately from evaluation truth
+ */
+export const saveEvaluationFeedback = <ThrowOnError extends boolean = false>(options: Options<SaveEvaluationFeedbackData, ThrowOnError>): RequestResult<SaveEvaluationFeedbackResponses, SaveEvaluationFeedbackErrors, ThrowOnError> => (options.client ?? client).post<SaveEvaluationFeedbackResponses, SaveEvaluationFeedbackErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/sessions/{sessionId}/evaluation/{evaluationId}/feedback',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Mark an evaluation version as reviewed or representative
+ */
+export const setEvaluationHumanReview = <ThrowOnError extends boolean = false>(options: Options<SetEvaluationHumanReviewData, ThrowOnError>): RequestResult<SetEvaluationHumanReviewResponses, SetEvaluationHumanReviewErrors, ThrowOnError> => (options.client ?? client).post<SetEvaluationHumanReviewResponses, SetEvaluationHumanReviewErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/sessions/{sessionId}/evaluation/{evaluationId}/human-review',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
 });
 
 /**
@@ -149,4 +215,105 @@ export const endSession = <ThrowOnError extends boolean = false>(options: Option
         'Content-Type': 'application/json',
         ...options.headers
     }
+});
+
+/**
+ * Poll the latest versioned evaluation for an owned session
+ */
+export const getSessionEvaluation = <ThrowOnError extends boolean = false>(options: Options<GetSessionEvaluationData, ThrowOnError>): RequestResult<GetSessionEvaluationResponses, GetSessionEvaluationErrors, ThrowOnError> => (options.client ?? client).get<GetSessionEvaluationResponses, GetSessionEvaluationErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/sessions/{sessionId}/evaluation',
+    ...options
+});
+
+/**
+ * Queue a new evaluation version without destroying prior results
+ */
+export const rerunSessionEvaluation = <ThrowOnError extends boolean = false>(options: Options<RerunSessionEvaluationData, ThrowOnError>): RequestResult<RerunSessionEvaluationResponses, RerunSessionEvaluationErrors, ThrowOnError> => (options.client ?? client).post<RerunSessionEvaluationResponses, RerunSessionEvaluationErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/sessions/{sessionId}/evaluation/rerun',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Ask about one transcript segment from a completed review
+ */
+export const askEvaluationTutor = <ThrowOnError extends boolean = false>(options: Options<AskEvaluationTutorData, ThrowOnError>): RequestResult<AskEvaluationTutorResponses, AskEvaluationTutorErrors, ThrowOnError> => (options.client ?? client).post<AskEvaluationTutorResponses, AskEvaluationTutorErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/sessions/{sessionId}/evaluation/tutor',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Mint short-lived connection material for an owned task session
+ */
+export const createRealtimeConnection = <ThrowOnError extends boolean = false>(options: Options<CreateRealtimeConnectionData, ThrowOnError>): RequestResult<CreateRealtimeConnectionResponses, CreateRealtimeConnectionErrors, ThrowOnError> => (options.client ?? client).post<CreateRealtimeConnectionResponses, CreateRealtimeConnectionErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/sessions/{sessionId}/realtime/connection',
+    ...options
+});
+
+/**
+ * Validate and apply a realtime tutor tool request
+ */
+export const submitRealtimeToolCall = <ThrowOnError extends boolean = false>(options: Options<SubmitRealtimeToolCallData, ThrowOnError>): RequestResult<SubmitRealtimeToolCallResponses, SubmitRealtimeToolCallErrors, ThrowOnError> => (options.client ?? client).post<SubmitRealtimeToolCallResponses, SubmitRealtimeToolCallErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/sessions/{sessionId}/realtime/tools',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * List private media references for an owned session
+ */
+export const listSessionMedia = <ThrowOnError extends boolean = false>(options: Options<ListSessionMediaData, ThrowOnError>): RequestResult<ListSessionMediaResponses, ListSessionMediaErrors, ThrowOnError> => (options.client ?? client).get<ListSessionMediaResponses, ListSessionMediaErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/sessions/{sessionId}/media',
+    ...options
+});
+
+/**
+ * Create a private pending media reference and upload URL
+ */
+export const createMediaUpload = <ThrowOnError extends boolean = false>(options: Options<CreateMediaUploadData, ThrowOnError>): RequestResult<CreateMediaUploadResponses, CreateMediaUploadErrors, ThrowOnError> => (options.client ?? client).post<CreateMediaUploadResponses, CreateMediaUploadErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/sessions/{sessionId}/media/uploads',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Verify and finalize an uploaded media object
+ */
+export const finalizeMediaUpload = <ThrowOnError extends boolean = false>(options: Options<FinalizeMediaUploadData, ThrowOnError>): RequestResult<FinalizeMediaUploadResponses, FinalizeMediaUploadErrors, ThrowOnError> => (options.client ?? client).post<FinalizeMediaUploadResponses, FinalizeMediaUploadErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/sessions/{sessionId}/media/{mediaId}/finalize',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Create a short-lived playback URL for owned retained media
+ */
+export const getMediaPlayback = <ThrowOnError extends boolean = false>(options: Options<GetMediaPlaybackData, ThrowOnError>): RequestResult<GetMediaPlaybackResponses, GetMediaPlaybackErrors, ThrowOnError> => (options.client ?? client).get<GetMediaPlaybackResponses, GetMediaPlaybackErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/sessions/{sessionId}/media/{mediaId}/playback',
+    ...options
 });

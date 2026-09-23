@@ -89,7 +89,7 @@ The system must distinguish between:
 
 - what the learner actually said;
 - what a transcript says the learner said;
-- what the realtime tutor thinks may be an error;
+- what the post-session evaluator proposes may be an error;
 - what the evaluator ultimately accepts as a learning observation.
 
 AI-generated judgments must remain traceable to source evidence.
@@ -133,12 +133,13 @@ The tutor may:
 - respond naturally in L2;
 - answer a short L1 question;
 - give a short vocabulary or grammar hint;
-- record a candidate learning event silently;
 - mark task criteria as completed;
 - record vocabulary the learner explicitly asks to save;
 - signal that the interaction has naturally reached completion.
 
-The tutor should not surface every detected mistake during the conversation.
+The realtime tutor should not analyze or catalogue linguistic errors. Error
+discovery belongs to post-session evaluation so conversation remains focused on
+communication and task completion.
 
 ### 5.3 Immediately after the task
 
@@ -246,7 +247,8 @@ AI image generation is not required at runtime for the MVP. Curated or pre-gener
 
 ## 7. Realtime Tutor Behavior
 
-The realtime tutor is a conversation partner and evidence collector. It is not the final evaluator.
+The realtime tutor is a conversation partner and interaction-evidence
+collector. It is not a linguistic evaluator.
 
 ### 7.1 Language behavior
 
@@ -278,7 +280,8 @@ For a non-blocking error such as:
 
 > Ich habe ein Film gesehen.
 
-the tutor should usually continue naturally and silently record a candidate learning event.
+the tutor should usually continue naturally. The post-session evaluator is
+responsible for discovering and analyzing the error from the retained evidence.
 
 If the learner's meaning is unclear enough that communication breaks down, the tutor may ask a short clarification question.
 
@@ -335,39 +338,7 @@ Hints must not automatically become review items.
 
 They are evidence for later evaluation.
 
-### 8.2 `record_learning_candidate(...)`
-
-Records that the realtime tutor noticed something worth checking later.
-
-Example:
-
-```json
-{
-  "event": "learning_candidate",
-  "turn_id": "turn_018",
-  "candidate_type": "grammar",
-  "observed_text": "ein Film",
-  "suggested_text": "einen Film",
-  "concept": "german.accusative.masculine.indefinite_article",
-  "confidence": 0.94,
-  "start_timestamp_ms": 46800,
-  "end_timestamp_ms": 47400,
-  "impact": "non_blocking"
-}
-```
-
-A candidate is not an authoritative error.
-
-The evaluator may:
-
-- accept it;
-- reject it;
-- mark it uncertain;
-- merge it with related evidence.
-
-The evaluator must also be able to discover errors the realtime tutor did not record.
-
-### 8.3 `mark_task_criterion_complete(...)`
+### 8.2 `mark_task_criterion_complete(...)`
 
 Records evidence that a task requirement has been met.
 
@@ -382,7 +353,7 @@ Example:
 }
 ```
 
-### 8.4 `save_user_vocabulary(...)`
+### 8.3 `save_user_vocabulary(...)`
 
 Represents an explicit learner request to remember a word or expression.
 
@@ -399,9 +370,10 @@ Example:
 }
 ```
 
-System-detected vocabulary gaps should normally be learning candidates instead.
+Vocabulary gaps not explicitly saved by the learner should be discovered by the
+post-session evaluator instead.
 
-### 8.5 `complete_task(...)`
+### 8.4 `complete_task(...)`
 
 Signals that the conversational interaction appears to have reached its natural end.
 
@@ -424,7 +396,8 @@ Possible outcomes include:
 
 The evaluation phase turns session evidence into trustworthy learning observations.
 
-The evaluator should be more conservative than the realtime tutor.
+The evaluator is the sole owner of linguistic error discovery. It should be
+conservative and distinguish proposals from verified learning observations.
 
 ### 9.2 Inputs
 
@@ -441,19 +414,32 @@ Evaluation should consider:
 
 ### 9.3 Output
 
-Evaluation should produce structured observations rather than only prose.
+Evaluation should first produce structured utterance-level findings rather than
+only prose or a single canonical correction. A finding may contain multiple
+independently classified annotations because linguistic problems often interact
+within one spoken utterance.
 
 Example:
 
 ```json
 {
-  "type": "grammar",
-  "concept": "german.accusative.masculine.indefinite_article",
+  "finding_kind": "error",
+  "utterance": "Welche Eis du hast?",
+  "intended_meaning": "Which ice-cream flavours do you have?",
   "evidence": [
     {
       "turn_id": "turn_018",
-      "observed": "ein Film",
-      "expected": "einen Film"
+      "transcript_excerpt": "Welche Eis du hast?"
+    }
+  ],
+  "annotations": [
+    {
+      "phenomenon": "syntax.word_order",
+      "confidence": 0.97
+    },
+    {
+      "phenomenon": "morphosyntax.agreement",
+      "confidence": 0.91
     }
   ],
   "confidence": 0.97,
@@ -461,12 +447,22 @@ Example:
 }
 ```
 
-### 9.4 Candidate → observation → pattern → review item
+A repair considered during classification is an internal diagnostic hypothesis,
+not necessarily a complete or learner-facing correction. Complete explanations,
+preferred forms, and natural alternatives belong to the post-task learning
+experience and may be generated interactively from the verified finding.
+
+When a verified finding contains multiple annotations, each accepted annotation
+becomes a separate learning observation. This preserves one conversational
+finding for review while allowing progress in word order, nominal form,
+pragmatics, or another stable phenomenon to be measured independently.
+
+### 9.4 Evaluation proposal → observation → pattern → review item
 
 These concepts must remain separate.
 
 ```text
-learning candidate
+evaluation proposal
         ↓
 verified observation
         ↓
@@ -478,6 +474,20 @@ selected review item
 A model-generated observation must not immediately overwrite the learner model.
 
 Meaningful learner-model changes should retain evidence explaining why the system believes them.
+
+### 9.5 Classification supports longitudinal measurement
+
+The primary purpose of controlled error classification is to measure whether a
+learner improves within stable linguistic phenomenon types over time. A single
+utterance may provide evidence for several phenomena, and an otherwise
+grammatical utterance may provide pragmatic evidence when it performs the wrong
+communicative function in context.
+
+Classification must remain cross-language and evidence-backed. Learner-specific
+progress should be inferred from classified outcomes on relevant production
+opportunities, not merely from the absence of detected errors. Confidence,
+uncertainty, task context, and source evidence must remain available so weak
+model judgments do not become false mastery signals.
 
 ---
 
@@ -504,9 +514,30 @@ Audio should be consulted directly when:
 - stress, rhythm, pauses, or fluency matter;
 - a learning observation requires verification.
 
-The default MVP evaluation should not require sending the full session audio through a multimodal evaluator when transcript-based evaluation is sufficient.
+The production-default MVP evaluation should not require sending the full
+session audio through a multimodal evaluator until that approach has been
+validated against representative conversations. The system must retain the
+transcript-first strategy and its targeted timestamped audio inspection behind
+a replaceable evaluation boundary.
 
-Instead, the system should be able to inspect targeted timestamped audio segments.
+An experimental audio-first strategy may inspect learner turns chronologically
+to discover review-worthy moments from speech details that transcription loses.
+It should receive tutor turns as text, each learner turn as audio plus an
+independent evaluation transcript, and only task/context evidence available up
+to that turn. Initial experiments must persist raw diagnostic opportunities
+without promoting them directly to verified learning observations. Correction,
+controlled classification, and recommendation remain separate later stages.
+
+An experimental hybrid strategy may run blind active-window audio discovery and
+evaluation-transcript discovery independently, combine their candidate evidence,
+and adjudicate it in a later language-analysis stage. The audio branch must not
+receive the active learner transcript or the text branch's findings. Both
+branches may use only preceding conversation context and the active evidence
+window. The hybrid strategy is the experimental default for learner-facing
+conversation review. Its observations may be published into that review, but
+must remain ineligible for learner-pattern and longitudinal progress updates
+until a later quality decision explicitly promotes them. Diagnostic reruns must
+not replace the published learner review or update learner progress.
 
 ---
 
@@ -532,6 +563,30 @@ A learning item should normally include:
 4. an immediate retrieval exercise;
 5. one new production example;
 6. scheduling for later review.
+
+### 11.1 Annotated conversation review
+
+After evaluation, the learner should be able to replay the retained
+conversation where audio remains available and follow a timestamped transcript.
+Accepted learning observations should appear at their evidence positions so the
+learner can hear the relevant phrase in its original conversational context.
+
+The experience should:
+
+- distinguish learner and tutor turns;
+- seek from an observation to the relevant audio span;
+- show what the evaluator believes was said and the independently classified
+  issues attached to that utterance;
+- let the learner request explanations, complete corrections, and more natural
+  alternatives from a later pedagogical interaction rather than treating one
+  evaluator repair as the canonical answer;
+- disclose when historical audio alignment is approximate or audio has expired;
+- preserve the distinction between live transcript, evaluation transcript,
+  proposal, and accepted observation.
+
+Diagnostic views may additionally expose uncertain and rejected proposals for
+quality review. Those internal diagnostics are not learner corrections and
+must not be presented as verified mistakes.
 
 ---
 
@@ -631,7 +686,7 @@ The MVP is successful as a product prototype when a learner can:
 2. select a roleplay or visual-description task;
 3. complete a realtime spoken interaction;
 4. ask for L1 help during the interaction;
-5. have hints, candidate errors, and task progress recorded;
+5. have hints and task progress recorded during the interaction, and errors discovered during post-session evaluation;
 6. have audio and timestamped transcripts stored according to policy;
 7. finish the task and receive a structured evaluation;
 8. review a small number of prioritized learning points;

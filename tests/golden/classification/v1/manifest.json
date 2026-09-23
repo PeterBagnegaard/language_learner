@@ -1,0 +1,737 @@
+{
+  "taxonomyId": "linguistic-phenomena-v1",
+  "taxonomyVersion": 1,
+  "description": "Multilingual proof cases for the version-one classification contract. These examples validate representation, not evaluator quality.",
+  "cases": [
+    {
+      "id": "de-nominal-dimensions",
+      "description": "Case, gender, and definiteness are distinct dimensions rather than one German article category.",
+      "targetLanguage": "de",
+      "learnerText": "Ich sehe ein Hund. Das Portion ist groß. Sonne scheint.",
+      "coverage": [
+        {
+          "turnId": null,
+          "status": "exhaustive",
+          "startMs": 0,
+          "endMs": 9000,
+          "includedDomains": ["morphosyntax"],
+          "excludedPhenomenonIds": [],
+          "notes": [
+            "All morphosyntactic issues in this synthetic region are annotated."
+          ]
+        }
+      ],
+      "findings": [
+        {
+          "id": "10000000-0000-4000-8000-000000000001",
+          "findingKind": "error",
+          "assessment": "confirmed_issue",
+          "classification": {
+            "taxonomyId": "linguistic-phenomena-v1",
+            "taxonomyVersion": 1,
+            "targetLanguage": "de",
+            "phenomenon": {
+              "status": "classified",
+              "primaryId": "morphosyntax.case_selection",
+              "relatedIds": ["morphosyntax.agreement"]
+            },
+            "affectedUnit": {
+              "surface": "ein",
+              "lemma": "ein",
+              "upos": "DET",
+              "dependencyRelation": "det",
+              "headLemma": "Hund"
+            },
+            "repair": {
+              "operation": "feature_realization",
+              "observedForm": "ein Hund",
+              "expectedForms": ["einen Hund"],
+              "intendedMeaning": "a dog as the object of seeing"
+            },
+            "featureComparisons": [
+              {
+                "standard": "UD_V2",
+                "feature": "Case",
+                "observed": null,
+                "expected": { "values": ["Acc"], "certainty": "certain" }
+              },
+              {
+                "standard": "UD_V2",
+                "feature": "Gender",
+                "observed": null,
+                "expected": { "values": ["Masc"], "certainty": "certain" }
+              },
+              {
+                "standard": "UD_V2",
+                "feature": "Number",
+                "observed": null,
+                "expected": { "values": ["Sing"], "certainty": "certain" }
+              }
+            ],
+            "context": {
+              "governingLemma": "sehen",
+              "governingRelation": "obj",
+              "communicativeFunction": "description",
+              "description": "Hund is the direct object. The surface form ein is syncretic, so no observed case is asserted."
+            },
+            "learningTargetIds": [],
+            "confidence": { "existence": 0.99, "classification": 0.96 },
+            "uncertaintyReasons": ["ambiguous_surface_form"]
+          },
+          "evidence": [
+            {
+              "turnId": null,
+              "transcriptSegmentId": "de-nominal-1",
+              "transcriptExcerpt": "Ich sehe ein Hund.",
+              "tokenStart": 2,
+              "tokenEnd": 4,
+              "audioStartMs": 0,
+              "audioEndMs": 2600,
+              "alignmentUncertaintyMs": 250
+            }
+          ],
+          "communicationImpact": "non_blocking",
+          "recommendationExpectations": [
+            { "policyKey": "balanced_v1", "expectation": "may_recommend" },
+            {
+              "policyKey": "communication_first_v1",
+              "expectation": "should_not_recommend"
+            }
+          ]
+        },
+        {
+          "id": "10000000-0000-4000-8000-000000000002",
+          "findingKind": "error",
+          "assessment": "confirmed_issue",
+          "classification": {
+            "taxonomyId": "linguistic-phenomena-v1",
+            "taxonomyVersion": 1,
+            "targetLanguage": "de",
+            "phenomenon": {
+              "status": "classified",
+              "primaryId": "morphosyntax.gender_realization",
+              "relatedIds": ["morphosyntax.agreement"]
+            },
+            "affectedUnit": {
+              "surface": "Das",
+              "lemma": "der",
+              "upos": "DET",
+              "dependencyRelation": "det",
+              "headLemma": "Portion"
+            },
+            "repair": {
+              "operation": "feature_realization",
+              "observedForm": "Das Portion",
+              "expectedForms": ["Die Portion"],
+              "intendedMeaning": null
+            },
+            "featureComparisons": [
+              {
+                "standard": "UD_V2",
+                "feature": "Gender",
+                "observed": { "values": ["Neut"], "certainty": "certain" },
+                "expected": { "values": ["Fem"], "certainty": "certain" }
+              },
+              {
+                "standard": "UD_V2",
+                "feature": "Case",
+                "observed": { "values": ["Nom"], "certainty": "certain" },
+                "expected": { "values": ["Nom"], "certainty": "certain" }
+              }
+            ],
+            "context": {
+              "governingLemma": null,
+              "governingRelation": "nsubj",
+              "communicativeFunction": "description",
+              "description": "Portion is feminine and functions as the nominative subject."
+            },
+            "learningTargetIds": [],
+            "confidence": { "existence": 0.99, "classification": 0.98 },
+            "uncertaintyReasons": []
+          },
+          "evidence": [
+            {
+              "turnId": null,
+              "transcriptSegmentId": "de-nominal-2",
+              "transcriptExcerpt": "Das Portion ist groß.",
+              "tokenStart": 0,
+              "tokenEnd": 2,
+              "audioStartMs": 3000,
+              "audioEndMs": 5600,
+              "alignmentUncertaintyMs": 250
+            }
+          ],
+          "communicationImpact": "non_blocking",
+          "recommendationExpectations": [
+            { "policyKey": "balanced_v1", "expectation": "may_recommend" },
+            {
+              "policyKey": "communication_first_v1",
+              "expectation": "should_not_recommend"
+            }
+          ]
+        },
+        {
+          "id": "10000000-0000-4000-8000-000000000003",
+          "findingKind": "error",
+          "assessment": "confirmed_issue",
+          "classification": {
+            "taxonomyId": "linguistic-phenomena-v1",
+            "taxonomyVersion": 1,
+            "targetLanguage": "de",
+            "phenomenon": {
+              "status": "classified",
+              "primaryId": "morphosyntax.definiteness_realization",
+              "relatedIds": ["syntax.missing_element"]
+            },
+            "affectedUnit": {
+              "surface": null,
+              "lemma": "der",
+              "upos": "DET",
+              "dependencyRelation": "det",
+              "headLemma": "Sonne"
+            },
+            "repair": {
+              "operation": "insertion",
+              "observedForm": "Sonne scheint",
+              "expectedForms": ["Die Sonne scheint"],
+              "intendedMeaning": null
+            },
+            "featureComparisons": [
+              {
+                "standard": "UD_V2",
+                "feature": "Definite",
+                "observed": null,
+                "expected": { "values": ["Def"], "certainty": "certain" }
+              }
+            ],
+            "context": {
+              "governingLemma": null,
+              "governingRelation": "nsubj",
+              "communicativeFunction": "description",
+              "description": "The ordinary standalone subject noun phrase requires definite marking in this context."
+            },
+            "learningTargetIds": [],
+            "confidence": { "existence": 0.97, "classification": 0.94 },
+            "uncertaintyReasons": []
+          },
+          "evidence": [
+            {
+              "turnId": null,
+              "transcriptSegmentId": "de-nominal-3",
+              "transcriptExcerpt": "Sonne scheint.",
+              "tokenStart": 0,
+              "tokenEnd": 1,
+              "audioStartMs": 6000,
+              "audioEndMs": 8000,
+              "alignmentUncertaintyMs": 250
+            }
+          ],
+          "communicationImpact": "non_blocking",
+          "recommendationExpectations": [
+            { "policyKey": "balanced_v1", "expectation": "may_recommend" },
+            {
+              "policyKey": "communication_first_v1",
+              "expectation": "should_not_recommend"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "es-agreement-and-tense",
+      "description": "Spanish nominal agreement and verbal tense remain separate findings in one utterance.",
+      "targetLanguage": "es",
+      "learnerText": "Ayer voy a las casa blancas.",
+      "coverage": [
+        {
+          "turnId": null,
+          "status": "exhaustive",
+          "startMs": 0,
+          "endMs": 4500,
+          "includedDomains": ["morphosyntax"],
+          "excludedPhenomenonIds": [],
+          "notes": []
+        }
+      ],
+      "findings": [
+        {
+          "id": "20000000-0000-4000-8000-000000000001",
+          "findingKind": "error",
+          "assessment": "confirmed_issue",
+          "classification": {
+            "taxonomyId": "linguistic-phenomena-v1",
+            "taxonomyVersion": 1,
+            "targetLanguage": "es",
+            "phenomenon": {
+              "status": "classified",
+              "primaryId": "morphosyntax.verbal_inflection",
+              "relatedIds": []
+            },
+            "affectedUnit": {
+              "surface": "voy",
+              "lemma": "ir",
+              "upos": "VERB",
+              "dependencyRelation": "root",
+              "headLemma": null
+            },
+            "repair": {
+              "operation": "feature_realization",
+              "observedForm": "Ayer voy",
+              "expectedForms": ["Ayer fui", "Ayer iba"],
+              "intendedMeaning": "went or was going yesterday"
+            },
+            "featureComparisons": [
+              {
+                "standard": "UD_V2",
+                "feature": "Tense",
+                "observed": { "values": ["Pres"], "certainty": "certain" },
+                "expected": { "values": ["Past"], "certainty": "certain" }
+              }
+            ],
+            "context": {
+              "governingLemma": null,
+              "governingRelation": null,
+              "communicativeFunction": "narration",
+              "description": "The temporal adverb establishes a past-time context; aspect remains open, so two repairs are accepted."
+            },
+            "learningTargetIds": [],
+            "confidence": { "existence": 0.99, "classification": 0.98 },
+            "uncertaintyReasons": ["multiple_valid_analyses"]
+          },
+          "evidence": [
+            {
+              "turnId": null,
+              "transcriptSegmentId": "es-1",
+              "transcriptExcerpt": "Ayer voy",
+              "tokenStart": 0,
+              "tokenEnd": 2,
+              "audioStartMs": 0,
+              "audioEndMs": 1800,
+              "alignmentUncertaintyMs": 300
+            }
+          ],
+          "communicationImpact": "degrading",
+          "recommendationExpectations": [
+            { "policyKey": "balanced_v1", "expectation": "must_recommend" },
+            {
+              "policyKey": "communication_first_v1",
+              "expectation": "may_recommend"
+            }
+          ]
+        },
+        {
+          "id": "20000000-0000-4000-8000-000000000002",
+          "findingKind": "error",
+          "assessment": "confirmed_issue",
+          "classification": {
+            "taxonomyId": "linguistic-phenomena-v1",
+            "taxonomyVersion": 1,
+            "targetLanguage": "es",
+            "phenomenon": {
+              "status": "classified",
+              "primaryId": "morphosyntax.agreement",
+              "relatedIds": ["morphosyntax.nominal_form"]
+            },
+            "affectedUnit": {
+              "surface": "casa",
+              "lemma": "casa",
+              "upos": "NOUN",
+              "dependencyRelation": "obl",
+              "headLemma": "ir"
+            },
+            "repair": {
+              "operation": "feature_realization",
+              "observedForm": "las casa blancas",
+              "expectedForms": ["las casas blancas"],
+              "intendedMeaning": null
+            },
+            "featureComparisons": [
+              {
+                "standard": "UD_V2",
+                "feature": "Number",
+                "observed": { "values": ["Sing"], "certainty": "certain" },
+                "expected": { "values": ["Plur"], "certainty": "certain" }
+              }
+            ],
+            "context": {
+              "governingLemma": "ir",
+              "governingRelation": "obl",
+              "communicativeFunction": "narration",
+              "description": "The determiner and adjective establish plural agreement, but the noun remains singular."
+            },
+            "learningTargetIds": [],
+            "confidence": { "existence": 0.99, "classification": 0.99 },
+            "uncertaintyReasons": []
+          },
+          "evidence": [
+            {
+              "turnId": null,
+              "transcriptSegmentId": "es-1",
+              "transcriptExcerpt": "las casa blancas",
+              "tokenStart": 3,
+              "tokenEnd": 6,
+              "audioStartMs": 1800,
+              "audioEndMs": 4300,
+              "alignmentUncertaintyMs": 300
+            }
+          ],
+          "communicationImpact": "non_blocking",
+          "recommendationExpectations": [
+            { "policyKey": "balanced_v1", "expectation": "may_recommend" },
+            {
+              "policyKey": "communication_first_v1",
+              "expectation": "should_not_recommend"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ja-particle-selection",
+      "description": "A Japanese destination-particle error uses the same function-word phenomenon without a language-specific global category.",
+      "targetLanguage": "ja",
+      "learnerText": "学校を行きます。",
+      "coverage": [
+        {
+          "turnId": null,
+          "status": "exhaustive",
+          "startMs": 0,
+          "endMs": 2400,
+          "includedDomains": ["morphosyntax"],
+          "excludedPhenomenonIds": [],
+          "notes": []
+        }
+      ],
+      "findings": [
+        {
+          "id": "30000000-0000-4000-8000-000000000001",
+          "findingKind": "error",
+          "assessment": "confirmed_issue",
+          "classification": {
+            "taxonomyId": "linguistic-phenomena-v1",
+            "taxonomyVersion": 1,
+            "targetLanguage": "ja",
+            "phenomenon": {
+              "status": "classified",
+              "primaryId": "morphosyntax.function_word_selection",
+              "relatedIds": ["morphosyntax.argument_structure"]
+            },
+            "affectedUnit": {
+              "surface": "を",
+              "lemma": "を",
+              "upos": "ADP",
+              "dependencyRelation": "case",
+              "headLemma": "学校"
+            },
+            "repair": {
+              "operation": "substitution",
+              "observedForm": "学校を行きます",
+              "expectedForms": ["学校に行きます", "学校へ行きます"],
+              "intendedMeaning": "go to school"
+            },
+            "featureComparisons": [],
+            "context": {
+              "governingLemma": "行く",
+              "governingRelation": "obl",
+              "communicativeFunction": "narration",
+              "description": "The destination argument is marked by に or へ rather than the direct-object marker を."
+            },
+            "learningTargetIds": [],
+            "confidence": { "existence": 0.99, "classification": 0.97 },
+            "uncertaintyReasons": []
+          },
+          "evidence": [
+            {
+              "turnId": null,
+              "transcriptSegmentId": "ja-1",
+              "transcriptExcerpt": "学校を行きます",
+              "tokenStart": null,
+              "tokenEnd": null,
+              "audioStartMs": 0,
+              "audioEndMs": 2200,
+              "alignmentUncertaintyMs": 300
+            }
+          ],
+          "communicationImpact": "degrading",
+          "recommendationExpectations": [
+            { "policyKey": "balanced_v1", "expectation": "must_recommend" },
+            {
+              "policyKey": "communication_first_v1",
+              "expectation": "must_recommend"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tr-destination-case",
+      "description": "Turkish destination case is represented by the universal case phenomenon plus UD evidence.",
+      "targetLanguage": "tr",
+      "learnerText": "Okul gidiyorum.",
+      "coverage": [
+        {
+          "turnId": null,
+          "status": "exhaustive",
+          "startMs": 0,
+          "endMs": 2300,
+          "includedDomains": ["morphosyntax"],
+          "excludedPhenomenonIds": [],
+          "notes": []
+        }
+      ],
+      "findings": [
+        {
+          "id": "40000000-0000-4000-8000-000000000001",
+          "findingKind": "error",
+          "assessment": "confirmed_issue",
+          "classification": {
+            "taxonomyId": "linguistic-phenomena-v1",
+            "taxonomyVersion": 1,
+            "targetLanguage": "tr",
+            "phenomenon": {
+              "status": "classified",
+              "primaryId": "morphosyntax.case_selection",
+              "relatedIds": ["morphosyntax.argument_structure"]
+            },
+            "affectedUnit": {
+              "surface": "Okul",
+              "lemma": "okul",
+              "upos": "NOUN",
+              "dependencyRelation": "obl",
+              "headLemma": "git"
+            },
+            "repair": {
+              "operation": "feature_realization",
+              "observedForm": "Okul gidiyorum",
+              "expectedForms": ["Okula gidiyorum"],
+              "intendedMeaning": "I am going to school"
+            },
+            "featureComparisons": [
+              {
+                "standard": "UD_V2",
+                "feature": "Case",
+                "observed": null,
+                "expected": { "values": ["Dat"], "certainty": "certain" }
+              }
+            ],
+            "context": {
+              "governingLemma": "git",
+              "governingRelation": "obl",
+              "communicativeFunction": "narration",
+              "description": "The destination nominal requires dative marking. No nominative analysis is asserted for the bare observed surface."
+            },
+            "learningTargetIds": [],
+            "confidence": { "existence": 0.98, "classification": 0.96 },
+            "uncertaintyReasons": ["ambiguous_surface_form"]
+          },
+          "evidence": [
+            {
+              "turnId": null,
+              "transcriptSegmentId": "tr-1",
+              "transcriptExcerpt": "Okul gidiyorum",
+              "tokenStart": 0,
+              "tokenEnd": 1,
+              "audioStartMs": 0,
+              "audioEndMs": 2100,
+              "alignmentUncertaintyMs": 300
+            }
+          ],
+          "communicationImpact": "degrading",
+          "recommendationExpectations": [
+            { "policyKey": "balanced_v1", "expectation": "must_recommend" },
+            {
+              "policyKey": "communication_first_v1",
+              "expectation": "must_recommend"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "de-request-valid-repairs",
+      "description": "One pragmatic occurrence accepts more than one natural repair and is not encoded by a modal-verb-specific proposal key.",
+      "targetLanguage": "de",
+      "learnerText": "Ich will ein Eis.",
+      "coverage": [
+        {
+          "turnId": null,
+          "status": "exhaustive",
+          "startMs": 0,
+          "endMs": 2100,
+          "includedDomains": ["pragmatics"],
+          "excludedPhenomenonIds": [],
+          "notes": [
+            "The setting is a polite customer interaction with a stranger."
+          ]
+        }
+      ],
+      "findings": [
+        {
+          "id": "50000000-0000-4000-8000-000000000001",
+          "findingKind": "error",
+          "assessment": "confirmed_issue",
+          "classification": {
+            "taxonomyId": "linguistic-phenomena-v1",
+            "taxonomyVersion": 1,
+            "targetLanguage": "de",
+            "phenomenon": {
+              "status": "classified",
+              "primaryId": "pragmatics.register_politeness",
+              "relatedIds": []
+            },
+            "affectedUnit": {
+              "surface": "will",
+              "lemma": "wollen",
+              "upos": "AUX",
+              "dependencyRelation": "root",
+              "headLemma": null
+            },
+            "repair": {
+              "operation": "substitution",
+              "observedForm": "Ich will ein Eis",
+              "expectedForms": ["Ich möchte ein Eis", "Ich hätte gern ein Eis"],
+              "intendedMeaning": "a polite request for ice cream"
+            },
+            "featureComparisons": [],
+            "context": {
+              "governingLemma": null,
+              "governingRelation": null,
+              "communicativeFunction": "request",
+              "description": "Direct wollen is markedly blunt in the annotated service encounter."
+            },
+            "learningTargetIds": [],
+            "confidence": { "existence": 0.92, "classification": 0.9 },
+            "uncertaintyReasons": []
+          },
+          "evidence": [
+            {
+              "turnId": null,
+              "transcriptSegmentId": "de-request-1",
+              "transcriptExcerpt": "Ich will ein Eis",
+              "tokenStart": 0,
+              "tokenEnd": 4,
+              "audioStartMs": 0,
+              "audioEndMs": 1900,
+              "alignmentUncertaintyMs": 250
+            }
+          ],
+          "communicationImpact": "non_blocking",
+          "recommendationExpectations": [
+            { "policyKey": "balanced_v1", "expectation": "must_recommend" },
+            {
+              "policyKey": "communication_first_v1",
+              "expectation": "must_recommend"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "de-ambiguous-truncated-form",
+      "description": "A truncated German article is an uncertain occurrence with candidate classifications rather than a guessed case.",
+      "targetLanguage": "de",
+      "learnerText": "Ich sehe ein…",
+      "coverage": [
+        {
+          "turnId": null,
+          "status": "partial",
+          "startMs": 0,
+          "endMs": 1700,
+          "includedDomains": ["morphosyntax", "fluency"],
+          "excludedPhenomenonIds": [],
+          "notes": [
+            "The utterance is truncated; absence of other findings must not be scored as a false negative."
+          ]
+        }
+      ],
+      "findings": [
+        {
+          "id": "60000000-0000-4000-8000-000000000001",
+          "findingKind": "error",
+          "assessment": "uncertain",
+          "classification": {
+            "taxonomyId": "linguistic-phenomena-v1",
+            "taxonomyVersion": 1,
+            "targetLanguage": "de",
+            "phenomenon": {
+              "status": "ambiguous",
+              "candidateIds": [
+                "morphosyntax.case_selection",
+                "fluency.disfluency"
+              ],
+              "reason": "The speaker may have abandoned a grammatical form or simply paused before completing it."
+            },
+            "affectedUnit": {
+              "surface": "ein",
+              "lemma": "ein",
+              "upos": "DET",
+              "dependencyRelation": null,
+              "headLemma": null
+            },
+            "repair": {
+              "operation": "other",
+              "observedForm": "Ich sehe ein",
+              "expectedForms": [],
+              "intendedMeaning": null
+            },
+            "featureComparisons": [],
+            "context": {
+              "governingLemma": "sehen",
+              "governingRelation": null,
+              "communicativeFunction": "description",
+              "description": "No following nominal or completed repair is available."
+            },
+            "learningTargetIds": [],
+            "confidence": { "existence": 0.4, "classification": 0.25 },
+            "uncertaintyReasons": [
+              "ambiguous_surface_form",
+              "insufficient_context",
+              "audio_uncertain"
+            ]
+          },
+          "evidence": [
+            {
+              "turnId": null,
+              "transcriptSegmentId": "de-truncated-1",
+              "transcriptExcerpt": "Ich sehe ein",
+              "tokenStart": 0,
+              "tokenEnd": 3,
+              "audioStartMs": 0,
+              "audioEndMs": 1500,
+              "alignmentUncertaintyMs": 400
+            }
+          ],
+          "communicationImpact": "uncertain",
+          "recommendationExpectations": [
+            {
+              "policyKey": "balanced_v1",
+              "expectation": "should_not_recommend"
+            },
+            {
+              "policyKey": "communication_first_v1",
+              "expectation": "should_not_recommend"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "de-correct-no-error",
+      "description": "An exhaustively reviewed region can assert that no in-scope issue is present.",
+      "targetLanguage": "de",
+      "learnerText": "Ich möchte ein Schokoladeneis, bitte.",
+      "coverage": [
+        {
+          "turnId": null,
+          "status": "exhaustive",
+          "startMs": 0,
+          "endMs": 2600,
+          "includedDomains": ["lexis", "morphosyntax", "syntax", "pragmatics"],
+          "excludedPhenomenonIds": [],
+          "notes": ["No finding in these domains is expected."]
+        }
+      ],
+      "findings": []
+    }
+  ]
+}

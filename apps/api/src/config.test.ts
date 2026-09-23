@@ -6,6 +6,18 @@ describe('configuration', () => {
     expect(loadConfig({ NODE_ENV: 'test' }).AUDIO_RETENTION_DAYS).toBe(30);
   });
 
+  it('uses hybrid evaluation by default while preserving selectable baselines', () => {
+    expect(loadConfig({ NODE_ENV: 'test' }).EVALUATION_STRATEGY).toBe(
+      'hybrid_audio_text_v1',
+    );
+    expect(
+      loadConfig({
+        NODE_ENV: 'test',
+        EVALUATION_STRATEGY: 'transcript_first_v1',
+      }).EVALUATION_STRATEGY,
+    ).toBe('transcript_first_v1');
+  });
+
   it('rejects development auth in production', () => {
     expect(() =>
       loadConfig({ NODE_ENV: 'production', AUTH_MODE: 'development' }),

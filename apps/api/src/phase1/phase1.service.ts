@@ -3,6 +3,7 @@ import {
   DomainError,
   Session,
   snapshotTask,
+  validateTask,
   type LearnerProfile,
   type SessionEvent,
   type Turn,
@@ -39,12 +40,60 @@ export class Phase1Service {
     });
   }
 
-  listTasks() {
-    return this.repository.listTasks();
+  async listTasks(externalSubject: string) {
+    const learner = await this.repository.getLearner(externalSubject);
+    return this.repository.listTasks(learner?.ownerUserId ?? null);
   }
 
-  getTask(taskId: string) {
-    return this.repository.getTask(taskId);
+  async getTask(externalSubject: string, taskId: string) {
+    const learner = await this.repository.getLearner(externalSubject);
+    return this.repository.getTask(taskId, learner?.ownerUserId ?? null);
+  }
+
+  async createTask(
+    externalSubject: string,
+    input: {
+      title: string;
+      scenario: string;
+      learnerRole: string;
+      tutorRole: string;
+      objective: string;
+      approximateLevel:
+        | 'beginner'
+        | 'elementary'
+        | 'intermediate'
+        | 'upper_intermediate'
+        | 'advanced';
+      criteria: string[];
+    },
+  ) {
+    const learner = await this.repository.getLearner(externalSubject);
+    if (!learner)
+      throw new DomainError('not_found', 'Learner profile not found');
+    const taskId = randomUUID();
+    const task = validateTask({
+      id: taskId,
+      version: 1,
+      type: 'roleplay',
+      title: input.title,
+      scenario: input.scenario,
+      primaryLanguage: learner.primaryLanguage,
+      targetLanguage: learner.targetLanguage,
+      approximateLevel: input.approximateLevel,
+      learnerRole: input.learnerRole,
+      tutorRole: input.tutorRole,
+      objective: input.objective,
+      criteria: input.criteria.map((description, index) => ({
+        id: randomUUID(),
+        key: `goal_${index + 1}`,
+        description,
+        required: true,
+        position: index + 1,
+      })),
+      targetConcepts: [],
+      published: true,
+    });
+    return this.repository.insertTask(task, learner.ownerUserId);
   }
 
   async createSession(
@@ -55,7 +104,7 @@ export class Phase1Service {
     const learner = await this.repository.getLearner(externalSubject);
     if (!learner)
       throw new DomainError('not_found', 'Learner profile not found');
-    const task = await this.repository.getTask(taskId);
+    const task = await this.repository.getTask(taskId, learner.ownerUserId);
     if (!task) throw new DomainError('not_found', 'Task not found');
     if (
       task.primaryLanguage !== learner.primaryLanguage ||
@@ -80,6 +129,10 @@ export class Phase1Service {
   async getSession(externalSubject: string, sessionId: string) {
     return (await this.repository.getOwnedSession(externalSubject, sessionId))
       .snapshot;
+  }
+
+  listSessions(externalSubject: string) {
+    return this.repository.listOwnedSessions(externalSubject);
   }
 
   async getTurns(externalSubject: string, sessionId: string) {
@@ -132,6 +185,7 @@ export class Phase1Service {
         session.end(reason, new Date());
         return session.snapshot;
       },
+      { enqueueEvaluation: true },
     );
   }
 }

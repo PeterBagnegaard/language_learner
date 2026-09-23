@@ -1,6 +1,7 @@
 import {
   DomainError,
   Session,
+  evaluationPolicy,
   sessionEventSchema,
   type LearnerProfile,
   type RoleplayTask,
@@ -13,14 +14,25 @@ import {
   appUsers,
   type Database,
   DatabaseConnection,
+  evaluations,
   learners,
+  jobOutbox,
+  mediaReferences,
   sessionEvents,
   sessions,
   taskCriteria,
   tasks,
   turns,
 } from '@language-learner/database';
-import { and, asc, eq, type ExtractTablesWithRelations } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  isNull,
+  or,
+  type ExtractTablesWithRelations,
+} from 'drizzle-orm';
 import type { PgTransaction } from 'drizzle-orm/pg-core';
 import type { PostgresJsQueryResultHKT } from 'drizzle-orm/postgres-js';
 
@@ -31,9 +43,16 @@ type Transaction = PgTransaction<
   ExtractTablesWithRelations<DatabaseSchema>
 >;
 type Executor = Database | Transaction;
+type EvaluationStrategyKey =
+  | 'transcript_first_v1'
+  | 'realtime_audio_v1'
+  | 'hybrid_audio_text_v1';
 
 export class Phase1Repository {
-  constructor(private readonly connection: DatabaseConnection) {}
+  constructor(
+    private readonly connection: DatabaseConnection,
+    private readonly defaultEvaluationStrategy: EvaluationStrategyKey = 'hybrid_audio_text_v1',
+  ) {}
 
   async getLearner(externalSubject: string): Promise<LearnerProfile | null> {
     const [row] = await this.connection.database
@@ -89,13 +108,49 @@ export class Phase1Repository {
     });
   }
 
-  async listTasks(): Promise<RoleplayTask[]> {
-    return this.loadTasks(this.connection.database);
+  async listTasks(ownerUserId: string | null): Promise<RoleplayTask[]> {
+    return this.loadTasks(this.connection.database, ownerUserId);
   }
 
-  async getTask(taskId: string): Promise<RoleplayTask | null> {
-    const loaded = await this.loadTasks(this.connection.database, taskId);
+  async getTask(
+    taskId: string,
+    ownerUserId: string | null,
+  ): Promise<RoleplayTask | null> {
+    const loaded = await this.loadTasks(
+      this.connection.database,
+      ownerUserId,
+      taskId,
+    );
     return loaded[0] ?? null;
+  }
+
+  async insertTask(task: RoleplayTask, ownerUserId: string) {
+    return this.connection.database.transaction(async (transaction) => {
+      await transaction.insert(tasks).values({
+        id: task.id,
+        ownerUserId,
+        stableKey: `learner:${ownerUserId}:${task.id}`,
+        version: task.version,
+        type: task.type,
+        title: task.title,
+        scenario: task.scenario,
+        primaryLanguage: task.primaryLanguage,
+        targetLanguage: task.targetLanguage,
+        approximateLevel: task.approximateLevel,
+        learnerRole: task.learnerRole,
+        tutorRole: task.tutorRole,
+        objective: task.objective,
+        targetConcepts: [...task.targetConcepts],
+        published: task.published,
+      });
+      await transaction.insert(taskCriteria).values(
+        task.criteria.map((criterion) => ({
+          ...criterion,
+          taskId: task.id,
+        })),
+      );
+      return task;
+    });
   }
 
   async insertSession(
@@ -149,10 +204,33 @@ export class Phase1Repository {
     );
   }
 
+  async listOwnedSessions(externalSubject: string) {
+    const rows = await this.connection.database
+      .select({
+        id: sessions.id,
+        taskSnapshot: sessions.taskSnapshot,
+        status: sessions.status,
+        taskOutcome: sessions.outcome,
+        startedAt: sessions.startedAt,
+        endedAt: sessions.endedAt,
+        createdAt: sessions.createdAt,
+      })
+      .from(sessions)
+      .innerJoin(appUsers, eq(appUsers.id, sessions.ownerUserId))
+      .where(eq(appUsers.externalSubject, externalSubject))
+      .orderBy(desc(sessions.createdAt));
+
+    return rows.map(({ taskSnapshot, ...row }) => ({
+      ...row,
+      taskTitle: (taskSnapshot as TaskSnapshot).title,
+    }));
+  }
+
   async mutateOwnedSession<T>(
     externalSubject: string,
     sessionId: string,
     operation: (session: Session) => T,
+    options: { enqueueEvaluation?: boolean } = {},
   ): Promise<T> {
     return this.connection.database.transaction(async (transaction) => {
       const session = await this.loadOwnedSession(
@@ -222,24 +300,78 @@ export class Phase1Repository {
         );
       }
 
+      if (options.enqueueEvaluation && after.status === 'awaiting_evaluation') {
+        const strategyKey = this.defaultEvaluationStrategy;
+        const policy = evaluationPolicy(
+          strategyKey === 'hybrid_audio_text_v1'
+            ? 'communication_first_v1'
+            : 'balanced_v1',
+        );
+        const measurementEligible = strategyKey === 'transcript_first_v1';
+        await transaction
+          .insert(evaluations)
+          .values({
+            sessionId: after.id,
+            version: 1,
+            status: 'queued',
+            strategyKey,
+            purpose: 'learner',
+            publicationEligible: true,
+            measurementEligible,
+            policyKey: policy.key,
+            policySnapshot: policy,
+            promptOverlay: null,
+          })
+          .onConflictDoNothing({
+            target: [evaluations.sessionId, evaluations.version],
+          });
+        await transaction
+          .update(mediaReferences)
+          .set({ status: 'failed', finalizedAt: new Date() })
+          .where(
+            and(
+              eq(mediaReferences.sessionId, after.id),
+              eq(mediaReferences.status, 'pending'),
+            ),
+          );
+        await transaction
+          .insert(jobOutbox)
+          .values({
+            jobType: 'evaluate_session',
+            aggregateId: after.id,
+            dedupeKey: `evaluate_session:${after.id}:1`,
+            payload: {
+              sessionId: after.id,
+              evaluationVersion: 1,
+              strategyKey,
+              purpose: 'learner',
+            },
+          })
+          .onConflictDoNothing({ target: jobOutbox.dedupeKey });
+      }
+
       return result;
     });
   }
 
   private async loadTasks(
     executor: Executor,
+    ownerUserId: string | null,
     taskId?: string,
   ): Promise<RoleplayTask[]> {
+    const visibility = ownerUserId
+      ? or(isNull(tasks.ownerUserId), eq(tasks.ownerUserId, ownerUserId))
+      : isNull(tasks.ownerUserId);
     const rows = await executor
       .select({ task: tasks, criterion: taskCriteria })
       .from(tasks)
       .leftJoin(taskCriteria, eq(taskCriteria.taskId, tasks.id))
       .where(
         taskId
-          ? and(eq(tasks.published, true), eq(tasks.id, taskId))
-          : eq(tasks.published, true),
+          ? and(eq(tasks.published, true), visibility, eq(tasks.id, taskId))
+          : and(eq(tasks.published, true), visibility),
       )
-      .orderBy(asc(tasks.id), asc(taskCriteria.position));
+      .orderBy(desc(tasks.createdAt), asc(taskCriteria.position));
     const grouped = new Map<string, RoleplayTask>();
     for (const { task, criterion } of rows) {
       if (task.type !== 'roleplay') continue;
@@ -250,6 +382,7 @@ export class Phase1Repository {
           version: task.version,
           type: task.type,
           title: task.title,
+          scenario: task.scenario,
           primaryLanguage: task.primaryLanguage,
           targetLanguage: task.targetLanguage,
           approximateLevel: task.approximateLevel,

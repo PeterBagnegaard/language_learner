@@ -1,3 +1,5 @@
+import type { RealtimeTutorConfiguration } from '@language-learner/backend';
+import { buildOpenAIRealtimeTranscriptionPrompt } from '@language-learner/openai-realtime';
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import type { AppConfig } from '../config.js';
 
@@ -7,7 +9,10 @@ export type RealtimeClientSecret = {
 };
 
 export interface RealtimeTutorProvider {
-  createClientSecret(safetyIdentifier: string): Promise<RealtimeClientSecret>;
+  createClientSecret(
+    safetyIdentifier: string,
+    configuration: RealtimeTutorConfiguration,
+  ): Promise<RealtimeClientSecret>;
 }
 
 @Injectable()
@@ -16,10 +21,11 @@ export class OpenAIRealtimeProvider implements RealtimeTutorProvider {
 
   async createClientSecret(
     safetyIdentifier: string,
+    configuration: RealtimeTutorConfiguration,
   ): Promise<RealtimeClientSecret> {
     if (!this.config.OPENAI_API_KEY) {
       throw new ServiceUnavailableException(
-        'OPENAI_API_KEY is required for the realtime spike',
+        'OPENAI_API_KEY is required for realtime sessions',
       );
     }
 
@@ -32,7 +38,9 @@ export class OpenAIRealtimeProvider implements RealtimeTutorProvider {
           'Content-Type': 'application/json',
           'OpenAI-Safety-Identifier': safetyIdentifier,
         },
-        body: JSON.stringify({ session: this.buildSessionConfiguration() }),
+        body: JSON.stringify({
+          session: this.buildSessionConfiguration(configuration),
+        }),
       },
     );
 
@@ -61,14 +69,24 @@ export class OpenAIRealtimeProvider implements RealtimeTutorProvider {
     };
   }
 
-  private buildSessionConfiguration(): Record<string, unknown> {
+  private buildSessionConfiguration(
+    configuration: RealtimeTutorConfiguration,
+  ): Record<string, unknown> {
     return {
       type: 'realtime',
       model: this.config.OPENAI_REALTIME_MODEL,
-      instructions:
-        'This is a transport spike, not a lesson. Speak briefly. When the user asks you to record the spike event, call record_spike_event exactly once. Continue after the tool result.',
+      instructions: configuration.instructions,
+      max_output_tokens: 220,
       audio: {
         input: {
+          noise_reduction: { type: 'near_field' },
+          transcription: {
+            model: this.config.OPENAI_REALTIME_TRANSCRIPTION_MODEL,
+            prompt: buildOpenAIRealtimeTranscriptionPrompt({
+              primaryLanguage: configuration.primaryLanguage,
+              targetLanguage: configuration.targetLanguage,
+            }),
+          },
           turn_detection: {
             type: 'semantic_vad',
             eagerness: 'low',
@@ -76,27 +94,17 @@ export class OpenAIRealtimeProvider implements RealtimeTutorProvider {
             interrupt_response: true,
           },
         },
-        output: { voice: 'marin' },
-      },
-      tools: [
-        {
-          type: 'function',
-          name: 'record_spike_event',
-          description:
-            'Record proof that the Realtime function-call data channel works.',
-          parameters: {
-            type: 'object',
-            properties: {
-              proof: {
-                type: 'string',
-                description: 'A short description of what was proven.',
-              },
-            },
-            required: ['proof'],
-            additionalProperties: false,
-          },
+        output: {
+          voice: 'marin',
+          speed: configuration.speechSpeed === 'slow' ? 0.85 : 1,
         },
-      ],
+      },
+      tools: configuration.tools.map((tool) => ({
+        type: 'function',
+        name: tool.name,
+        description: tool.description,
+        parameters: tool.parameters,
+      })),
       tool_choice: 'auto',
     };
   }

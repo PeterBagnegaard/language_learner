@@ -4,8 +4,11 @@ import {
   type ExceptionFilter,
   HttpException,
   HttpStatus,
+  Logger,
 } from '@nestjs/common';
+import { DomainError, type DomainErrorCode } from '@language-learner/backend';
 import type { FastifyReply, FastifyRequest } from 'fastify';
+import { z } from 'zod';
 
 const codeByStatus: Readonly<Record<number, string>> = {
   400: 'invalid_request',
@@ -15,22 +18,45 @@ const codeByStatus: Readonly<Record<number, string>> = {
   409: 'conflict',
   422: 'unprocessable_entity',
   429: 'rate_limited',
+  503: 'service_unavailable',
+};
+
+const statusByDomainCode: Readonly<Record<DomainErrorCode, number>> = {
+  conflict: HttpStatus.CONFLICT,
+  invalid_command: HttpStatus.BAD_REQUEST,
+  invalid_state: HttpStatus.CONFLICT,
+  not_found: HttpStatus.NOT_FOUND,
+  not_owned: HttpStatus.FORBIDDEN,
 };
 
 @Catch()
 export class ApiErrorFilter implements ExceptionFilter {
+  private readonly logger = new Logger(ApiErrorFilter.name);
+
   catch(exception: unknown, host: ArgumentsHost): void {
     const context = host.switchToHttp();
     const request = context.getRequest<FastifyRequest>();
     const reply = context.getResponse<FastifyReply>();
-    const status =
-      exception instanceof HttpException
-        ? exception.getStatus()
-        : HttpStatus.INTERNAL_SERVER_ERROR;
+    const status = this.statusFor(exception);
     const response =
-      exception instanceof HttpException ? exception.getResponse() : null;
+      exception instanceof HttpException
+        ? exception.getResponse()
+        : exception instanceof DomainError
+          ? exception.message
+          : exception instanceof z.ZodError
+            ? { message: exception.issues }
+            : null;
     const { message, details } = this.describe(status, response);
     const requestId = String(request.id);
+
+    if (status >= 500) {
+      const exceptionMessage =
+        exception instanceof Error ? exception.message : String(exception);
+      this.logger.error(
+        `${request.method} ${request.url} failed (${requestId}): ${exceptionMessage}`,
+        exception instanceof Error ? exception.stack : undefined,
+      );
+    }
 
     reply
       .header('x-request-id', requestId)
@@ -43,6 +69,15 @@ export class ApiErrorFilter implements ExceptionFilter {
           requestId,
         },
       });
+  }
+
+  private statusFor(exception: unknown): number {
+    if (exception instanceof HttpException) return exception.getStatus();
+    if (exception instanceof DomainError) {
+      return statusByDomainCode[exception.code];
+    }
+    if (exception instanceof z.ZodError) return HttpStatus.BAD_REQUEST;
+    return HttpStatus.INTERNAL_SERVER_ERROR;
   }
 
   private describe(

@@ -5,6 +5,7 @@ export const orderIceCreamEnDe = validateTask({
   version: 1,
   type: 'roleplay',
   title: 'Order an ice cream',
+  scenario: 'You are ordering ice cream from a vendor at an ice-cream shop.',
   primaryLanguage: 'en',
   targetLanguage: 'de',
   approximateLevel: 'beginner',

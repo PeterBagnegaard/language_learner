@@ -27,6 +27,7 @@ export type Task = {
     version: number;
     type: 'roleplay';
     title: string;
+    scenario: string;
     primaryLanguage: string;
     targetLanguage: string;
     approximateLevel: string;
@@ -44,6 +45,16 @@ export type Task = {
     published: boolean;
 };
 
+export type CreateTaskInput = {
+    title: string;
+    scenario: string;
+    learnerRole: string;
+    tutorRole: string;
+    objective: string;
+    approximateLevel: 'beginner' | 'elementary' | 'intermediate' | 'upper_intermediate' | 'advanced';
+    criteria: Array<string>;
+};
+
 export type Session = {
     id: string;
     learnerId: string;
@@ -53,6 +64,7 @@ export type Session = {
         version: number;
         type: 'roleplay';
         title: string;
+        scenario: string;
         primaryLanguage: string;
         targetLanguage: string;
         learnerRole: string;
@@ -158,6 +170,18 @@ export type Session = {
     completedCriterionIds: Array<string>;
 };
 
+export type Sessions = {
+    items: Array<{
+        id: string;
+        taskTitle: string;
+        status: 'created' | 'active' | 'ending' | 'awaiting_evaluation' | 'evaluating' | 'review_ready' | 'completed' | 'failed';
+        taskOutcome: 'completed' | 'partially_completed' | 'abandoned' | 'timed_out' | null;
+        startedAt: string | null;
+        endedAt: string | null;
+        createdAt: string;
+    }>;
+};
+
 export type TurnInput = {
     id: string;
     speaker: 'learner' | 'tutor';
@@ -198,20 +222,6 @@ export type SessionEventInput = {
         targetLanguage?: string | null;
         targetExpression?: string | null;
         timestampMs?: number | null;
-    };
-} | {
-    clientEventId: string;
-    type: 'learning_candidate';
-    turnId: string;
-    payload: {
-        candidateType: 'grammar' | 'vocabulary_gap' | 'word_choice' | 'syntax' | 'comprehension' | 'fluency' | 'pronunciation';
-        observedText?: string | null;
-        suggestedText?: string | null;
-        concept?: string | null;
-        confidence: number;
-        startTimestampMs?: number | null;
-        endTimestampMs?: number | null;
-        impact?: 'non_blocking' | 'blocking';
     };
 } | {
     clientEventId: string;
@@ -337,6 +347,508 @@ export type ErrorEnvelope = {
     };
 };
 
+export type MediaReference = {
+    id: string;
+    sessionId: string;
+    trackKind: 'learner_audio' | 'tutor_audio';
+    mediaType: string;
+    byteLength: number | null;
+    durationMs: number | null;
+    timelineStartMs: number | null;
+    timelineAlignment: 'exact' | 'estimated' | 'unknown';
+    timelineAlignmentMethod: 'legacy_client_clock' | 'recorder_request' | 'recorder_start_bounds' | 'recorder_stop_duration_bounds' | 'native_sample_clock' | null;
+    timelineUncertaintyMs: number | null;
+    playbackStatus: 'not_required' | 'pending' | 'available' | 'failed';
+    checksumSha256: string | null;
+    status: 'pending' | 'available' | 'failed' | 'deleted';
+    expiresAt: string;
+    finalizedAt: string | null;
+    createdAt: string;
+};
+
+export type MediaUpload = {
+    media: {
+        id: string;
+        sessionId: string;
+        trackKind: 'learner_audio' | 'tutor_audio';
+        mediaType: string;
+        byteLength: number | null;
+        durationMs: number | null;
+        timelineStartMs: number | null;
+        timelineAlignment: 'exact' | 'estimated' | 'unknown';
+        timelineAlignmentMethod: 'legacy_client_clock' | 'recorder_request' | 'recorder_start_bounds' | 'recorder_stop_duration_bounds' | 'native_sample_clock' | null;
+        timelineUncertaintyMs: number | null;
+        playbackStatus: 'not_required' | 'pending' | 'available' | 'failed';
+        checksumSha256: string | null;
+        status: 'pending' | 'available' | 'failed' | 'deleted';
+        expiresAt: string;
+        finalizedAt: string | null;
+        createdAt: string;
+    };
+    upload: {
+        method: 'PUT';
+        url: string;
+        headers: {
+            [key: string]: string;
+        };
+        expiresAt: string;
+    };
+};
+
+export type MediaPlayback = {
+    media: {
+        id: string;
+        sessionId: string;
+        trackKind: 'learner_audio' | 'tutor_audio';
+        mediaType: string;
+        byteLength: number | null;
+        durationMs: number | null;
+        timelineStartMs: number | null;
+        timelineAlignment: 'exact' | 'estimated' | 'unknown';
+        timelineAlignmentMethod: 'legacy_client_clock' | 'recorder_request' | 'recorder_start_bounds' | 'recorder_stop_duration_bounds' | 'native_sample_clock' | null;
+        timelineUncertaintyMs: number | null;
+        playbackStatus: 'not_required' | 'pending' | 'available' | 'failed';
+        checksumSha256: string | null;
+        status: 'pending' | 'available' | 'failed' | 'deleted';
+        expiresAt: string;
+        finalizedAt: string | null;
+        createdAt: string;
+    };
+    playback: {
+        method: 'GET';
+        url: string;
+        mediaType: string;
+        normalized: boolean;
+        expiresAt: string;
+    };
+};
+
+export type RealtimeToolCallInput = {
+    clientEventId: string;
+    providerCallId: string;
+    name: 'record_hint' | 'mark_task_criterion_complete' | 'save_user_vocabulary' | 'complete_task' | 'record_language_switch';
+    arguments?: unknown;
+};
+
+export type SessionEvaluation = {
+    sessionId: string;
+    sessionStatus: 'created' | 'active' | 'ending' | 'awaiting_evaluation' | 'evaluating' | 'review_ready' | 'completed' | 'failed';
+    evaluation: {
+        id: string;
+        version: number;
+        status: 'queued' | 'transcribing' | 'analyzing' | 'verifying' | 'completed' | 'failed';
+        strategyKey: string;
+        purpose: 'learner' | 'diagnostic';
+        publicationEligible: boolean;
+        measurementEligible: boolean;
+        policyKey: 'balanced_v1' | 'communication_first_v1';
+        policySnapshot: {
+            [key: string]: unknown;
+        };
+        promptOverlay: string | null;
+        providerMetadata: {
+            [key: string]: unknown;
+        };
+        failureCode: string | null;
+        failureMessage: string | null;
+        startedAt: string | null;
+        completedAt: string | null;
+        humanReviewStatus: 'unreviewed' | 'in_review' | 'reviewed';
+        representative: boolean;
+        humanReviewNote: string | null;
+        humanReviewedAt: string | null;
+        createdAt: string;
+        transcript: Array<{
+            id: string;
+            providerSegmentId: string;
+            turnId: string | null;
+            speaker: 'learner' | 'tutor';
+            startMs: number;
+            endMs: number;
+            text: string;
+            confidence: number | null;
+            source: 'audio_transcription' | 'live_fallback' | 'golden';
+        }>;
+        proposals: Array<{
+            id: string;
+            findingKind: 'error' | 'gap' | 'successful_use';
+            assessment: 'confirmed_issue' | 'acceptable_variant' | 'uncertain';
+            utterance: string;
+            intendedMeaning: string | null;
+            annotations: Array<{
+                id: string;
+                type: 'grammar' | 'vocabulary_gap' | 'word_choice' | 'syntax' | 'pragmatics' | 'discourse' | 'comprehension' | 'fluency' | 'pronunciation' | 'successful_reuse';
+                classification: {
+                    taxonomyId: 'linguistic-phenomena-v1';
+                    taxonomyVersion: 1;
+                    targetLanguage: string;
+                    phenomenon: {
+                        status: 'classified';
+                        primaryId: string;
+                        relatedIds: Array<string>;
+                    } | {
+                        status: 'ambiguous';
+                        candidateIds: Array<string>;
+                        reason: string;
+                    } | {
+                        status: 'unclassified';
+                        reason: string;
+                    };
+                    affectedUnit: {
+                        surface: string | null;
+                        lemma: string | null;
+                        upos: 'ADJ' | 'ADP' | 'ADV' | 'AUX' | 'CCONJ' | 'DET' | 'INTJ' | 'NOUN' | 'NUM' | 'PART' | 'PRON' | 'PROPN' | 'PUNCT' | 'SCONJ' | 'SYM' | 'VERB' | 'X' | null;
+                        dependencyRelation: string | null;
+                        headLemma: string | null;
+                    };
+                    repair: {
+                        operation: 'substitution' | 'insertion' | 'deletion' | 'reordering' | 'feature_realization' | 'selection' | 'production_gap' | 'pronunciation' | 'other';
+                        observedForm: string | null;
+                        expectedForms: Array<string>;
+                        intendedMeaning: string | null;
+                    };
+                    featureComparisons: Array<{
+                        standard: 'UD_V2';
+                        feature: 'Aspect' | 'Case' | 'Definite' | 'Degree' | 'Gender' | 'Mood' | 'Number' | 'Person' | 'Polarity' | 'Polite' | 'PronType' | 'Tense' | 'VerbForm' | 'Voice';
+                        observed: {
+                            values: Array<string>;
+                            certainty: 'certain' | 'ambiguous';
+                        } | null;
+                        expected: {
+                            values: Array<string>;
+                            certainty: 'certain' | 'ambiguous';
+                        } | null;
+                    }>;
+                    context: {
+                        governingLemma: string | null;
+                        governingRelation: string | null;
+                        communicativeFunction: 'request' | 'question' | 'answer' | 'description' | 'narration' | 'clarification' | 'repair' | 'other' | null;
+                        description: string | null;
+                    };
+                    learningTargetIds: Array<string>;
+                    confidence: {
+                        existence: number;
+                        classification: number;
+                    };
+                    uncertaintyReasons: Array<'ambiguous_surface_form' | 'multiple_valid_analyses' | 'insufficient_context' | 'transcription_uncertain' | 'audio_uncertain' | 'taxonomy_unavailable'>;
+                };
+                explanation: string;
+                confidence: number;
+                disposition: 'accepted' | 'rejected' | 'uncertain';
+                dispositionReason: string;
+            }>;
+            type: 'grammar' | 'vocabulary_gap' | 'word_choice' | 'syntax' | 'pragmatics' | 'discourse' | 'comprehension' | 'fluency' | 'pronunciation' | 'successful_reuse';
+            classification: {
+                taxonomyId: 'linguistic-phenomena-v1';
+                taxonomyVersion: 1;
+                targetLanguage: string;
+                phenomenon: {
+                    status: 'classified';
+                    primaryId: string;
+                    relatedIds: Array<string>;
+                } | {
+                    status: 'ambiguous';
+                    candidateIds: Array<string>;
+                    reason: string;
+                } | {
+                    status: 'unclassified';
+                    reason: string;
+                };
+                affectedUnit: {
+                    surface: string | null;
+                    lemma: string | null;
+                    upos: 'ADJ' | 'ADP' | 'ADV' | 'AUX' | 'CCONJ' | 'DET' | 'INTJ' | 'NOUN' | 'NUM' | 'PART' | 'PRON' | 'PROPN' | 'PUNCT' | 'SCONJ' | 'SYM' | 'VERB' | 'X' | null;
+                    dependencyRelation: string | null;
+                    headLemma: string | null;
+                };
+                repair: {
+                    operation: 'substitution' | 'insertion' | 'deletion' | 'reordering' | 'feature_realization' | 'selection' | 'production_gap' | 'pronunciation' | 'other';
+                    observedForm: string | null;
+                    expectedForms: Array<string>;
+                    intendedMeaning: string | null;
+                };
+                featureComparisons: Array<{
+                    standard: 'UD_V2';
+                    feature: 'Aspect' | 'Case' | 'Definite' | 'Degree' | 'Gender' | 'Mood' | 'Number' | 'Person' | 'Polarity' | 'Polite' | 'PronType' | 'Tense' | 'VerbForm' | 'Voice';
+                    observed: {
+                        values: Array<string>;
+                        certainty: 'certain' | 'ambiguous';
+                    } | null;
+                    expected: {
+                        values: Array<string>;
+                        certainty: 'certain' | 'ambiguous';
+                    } | null;
+                }>;
+                context: {
+                    governingLemma: string | null;
+                    governingRelation: string | null;
+                    communicativeFunction: 'request' | 'question' | 'answer' | 'description' | 'narration' | 'clarification' | 'repair' | 'other' | null;
+                    description: string | null;
+                };
+                learningTargetIds: Array<string>;
+                confidence: {
+                    existence: number;
+                    classification: number;
+                };
+                uncertaintyReasons: Array<'ambiguous_surface_form' | 'multiple_valid_analyses' | 'insufficient_context' | 'transcription_uncertain' | 'audio_uncertain' | 'taxonomy_unavailable'>;
+            };
+            observedForm: string | null;
+            expectedForm: string | null;
+            explanation: string;
+            confidence: number;
+            importance: 'low' | 'medium' | 'high';
+            disposition: 'accepted' | 'rejected' | 'uncertain' | 'merged';
+            dispositionReason: string;
+            requiresAudioVerification: boolean;
+            uncertaintyReasons: Array<'live_evaluation_disagreement' | 'low_transcription_confidence' | 'overlapping_speech' | 'self_correction' | 'code_switching' | 'truncated_audio' | 'acoustic_distinction' | 'missing_audio' | 'ambiguous_evidence'>;
+            evidence: Array<{
+                [key: string]: unknown;
+            }>;
+            audioVerification: {
+                [key: string]: unknown;
+            } | null;
+        }>;
+        observations: Array<{
+            id: string;
+            sourceProposalId: string;
+            type: 'grammar' | 'vocabulary_gap' | 'word_choice' | 'syntax' | 'pragmatics' | 'discourse' | 'comprehension' | 'fluency' | 'pronunciation' | 'successful_reuse';
+            classification: {
+                taxonomyId: 'linguistic-phenomena-v1';
+                taxonomyVersion: 1;
+                targetLanguage: string;
+                phenomenon: {
+                    status: 'classified';
+                    primaryId: string;
+                    relatedIds: Array<string>;
+                } | {
+                    status: 'ambiguous';
+                    candidateIds: Array<string>;
+                    reason: string;
+                } | {
+                    status: 'unclassified';
+                    reason: string;
+                };
+                affectedUnit: {
+                    surface: string | null;
+                    lemma: string | null;
+                    upos: 'ADJ' | 'ADP' | 'ADV' | 'AUX' | 'CCONJ' | 'DET' | 'INTJ' | 'NOUN' | 'NUM' | 'PART' | 'PRON' | 'PROPN' | 'PUNCT' | 'SCONJ' | 'SYM' | 'VERB' | 'X' | null;
+                    dependencyRelation: string | null;
+                    headLemma: string | null;
+                };
+                repair: {
+                    operation: 'substitution' | 'insertion' | 'deletion' | 'reordering' | 'feature_realization' | 'selection' | 'production_gap' | 'pronunciation' | 'other';
+                    observedForm: string | null;
+                    expectedForms: Array<string>;
+                    intendedMeaning: string | null;
+                };
+                featureComparisons: Array<{
+                    standard: 'UD_V2';
+                    feature: 'Aspect' | 'Case' | 'Definite' | 'Degree' | 'Gender' | 'Mood' | 'Number' | 'Person' | 'Polarity' | 'Polite' | 'PronType' | 'Tense' | 'VerbForm' | 'Voice';
+                    observed: {
+                        values: Array<string>;
+                        certainty: 'certain' | 'ambiguous';
+                    } | null;
+                    expected: {
+                        values: Array<string>;
+                        certainty: 'certain' | 'ambiguous';
+                    } | null;
+                }>;
+                context: {
+                    governingLemma: string | null;
+                    governingRelation: string | null;
+                    communicativeFunction: 'request' | 'question' | 'answer' | 'description' | 'narration' | 'clarification' | 'repair' | 'other' | null;
+                    description: string | null;
+                };
+                learningTargetIds: Array<string>;
+                confidence: {
+                    existence: number;
+                    classification: number;
+                };
+                uncertaintyReasons: Array<'ambiguous_surface_form' | 'multiple_valid_analyses' | 'insufficient_context' | 'transcription_uncertain' | 'audio_uncertain' | 'taxonomy_unavailable'>;
+            };
+            annotations: Array<{
+                id: string;
+                type: 'grammar' | 'vocabulary_gap' | 'word_choice' | 'syntax' | 'pragmatics' | 'discourse' | 'comprehension' | 'fluency' | 'pronunciation' | 'successful_reuse';
+                classification: {
+                    taxonomyId: 'linguistic-phenomena-v1';
+                    taxonomyVersion: 1;
+                    targetLanguage: string;
+                    phenomenon: {
+                        status: 'classified';
+                        primaryId: string;
+                        relatedIds: Array<string>;
+                    } | {
+                        status: 'ambiguous';
+                        candidateIds: Array<string>;
+                        reason: string;
+                    } | {
+                        status: 'unclassified';
+                        reason: string;
+                    };
+                    affectedUnit: {
+                        surface: string | null;
+                        lemma: string | null;
+                        upos: 'ADJ' | 'ADP' | 'ADV' | 'AUX' | 'CCONJ' | 'DET' | 'INTJ' | 'NOUN' | 'NUM' | 'PART' | 'PRON' | 'PROPN' | 'PUNCT' | 'SCONJ' | 'SYM' | 'VERB' | 'X' | null;
+                        dependencyRelation: string | null;
+                        headLemma: string | null;
+                    };
+                    repair: {
+                        operation: 'substitution' | 'insertion' | 'deletion' | 'reordering' | 'feature_realization' | 'selection' | 'production_gap' | 'pronunciation' | 'other';
+                        observedForm: string | null;
+                        expectedForms: Array<string>;
+                        intendedMeaning: string | null;
+                    };
+                    featureComparisons: Array<{
+                        standard: 'UD_V2';
+                        feature: 'Aspect' | 'Case' | 'Definite' | 'Degree' | 'Gender' | 'Mood' | 'Number' | 'Person' | 'Polarity' | 'Polite' | 'PronType' | 'Tense' | 'VerbForm' | 'Voice';
+                        observed: {
+                            values: Array<string>;
+                            certainty: 'certain' | 'ambiguous';
+                        } | null;
+                        expected: {
+                            values: Array<string>;
+                            certainty: 'certain' | 'ambiguous';
+                        } | null;
+                    }>;
+                    context: {
+                        governingLemma: string | null;
+                        governingRelation: string | null;
+                        communicativeFunction: 'request' | 'question' | 'answer' | 'description' | 'narration' | 'clarification' | 'repair' | 'other' | null;
+                        description: string | null;
+                    };
+                    learningTargetIds: Array<string>;
+                    confidence: {
+                        existence: number;
+                        classification: number;
+                    };
+                    uncertaintyReasons: Array<'ambiguous_surface_form' | 'multiple_valid_analyses' | 'insufficient_context' | 'transcription_uncertain' | 'audio_uncertain' | 'taxonomy_unavailable'>;
+                };
+                explanation: string;
+                confidence: number;
+                disposition: 'accepted' | 'rejected' | 'uncertain';
+                dispositionReason: string;
+            }>;
+            observedForm: string | null;
+            expectedForm: string | null;
+            explanation: string;
+            confidence: number;
+            importance: 'low' | 'medium' | 'high';
+            evidence: Array<{
+                [key: string]: unknown;
+            }>;
+            recommendedForReview: boolean;
+            priorityRank: number | null;
+        }>;
+        stageTraces: Array<{
+            stage: 'transcription' | 'evidence_preparation' | 'audio_discovery' | 'text_discovery' | 'candidate_merge' | 'linguistic_adjudication' | 'proposal_generation' | 'audio_verification' | 'adjudication' | 'recommendation_selection';
+            status: 'completed' | 'failed' | 'skipped';
+            configuration: {
+                [key: string]: unknown;
+            };
+            output: {
+                [key: string]: unknown;
+            };
+            updatedAt: string;
+        }>;
+        feedback: Array<{
+            id: string;
+            proposalId: string | null;
+            annotationId: string | null;
+            verdict: 'useful' | 'correct_but_unimportant' | 'incorrect' | 'missed_error';
+            note: string | null;
+            updatedAt: string;
+        }>;
+    } | null;
+};
+
+export type EvaluationRerun = {
+    sessionId: string;
+    evaluationVersion: number;
+    status: 'awaiting_evaluation';
+};
+
+export type EvaluationRerunInput = {
+    strategyKey?: 'transcript_first_v1' | 'realtime_audio_v1' | 'hybrid_audio_text_v1';
+    policyKey?: 'balanced_v1' | 'communication_first_v1';
+    promptOverlay?: string | null;
+    transcriptOverride?: {
+        provenance: string;
+        segments: Array<{
+            turnId: string;
+            text: string;
+        }>;
+    } | null;
+    replaySourceVersion?: number | null;
+};
+
+export type EvaluationVersions = {
+    items: Array<{
+        id: string;
+        version: number;
+        status: 'queued' | 'transcribing' | 'analyzing' | 'verifying' | 'completed' | 'failed';
+        policyKey: 'balanced_v1' | 'communication_first_v1';
+        strategyKey: string;
+        purpose: 'learner' | 'diagnostic';
+        publicationEligible: boolean;
+        measurementEligible: boolean;
+        humanReviewStatus: 'unreviewed' | 'in_review' | 'reviewed';
+        representative: boolean;
+        createdAt: string;
+        completedAt: string | null;
+    }>;
+};
+
+export type EvaluationPolicies = {
+    items: Array<{
+        key: 'balanced_v1' | 'communication_first_v1';
+        label: string;
+        description: string;
+    }>;
+};
+
+export type EvaluationFeedbackInput = {
+    proposalId: string | null;
+    annotationId?: string | null;
+    verdict: 'useful' | 'correct_but_unimportant' | 'incorrect' | 'missed_error';
+    note?: string | null;
+};
+
+export type EvaluationFeedback = {
+    id: string;
+    evaluationId: string;
+    proposalId: string | null;
+    annotationId: string | null;
+    verdict: 'useful' | 'correct_but_unimportant' | 'incorrect' | 'missed_error';
+    note: string | null;
+    updatedAt: string;
+};
+
+export type EvaluationHumanReviewInput = {
+    status: 'unreviewed' | 'in_review' | 'reviewed';
+    representative?: boolean;
+    note?: string | null;
+};
+
+export type EvaluationHumanReview = {
+    evaluationId: string;
+    status: 'unreviewed' | 'in_review' | 'reviewed';
+    representative: boolean;
+    note: string | null;
+    reviewedAt: string | null;
+};
+
+export type EvaluationTutorInput = {
+    segmentId: string;
+    messages: Array<{
+        role: 'user' | 'assistant';
+        content: string;
+    }>;
+};
+
+export type EvaluationTutor = {
+    answer: string;
+};
+
 export type GetHealthData = {
     body?: never;
     path?: never;
@@ -355,6 +867,66 @@ export type GetHealthResponses = {
 };
 
 export type GetHealthResponse = GetHealthResponses[keyof GetHealthResponses];
+
+export type ListTasksData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/tasks';
+};
+
+export type ListTasksErrors = {
+    /**
+     * Authentication required
+     */
+    401: ErrorEnvelope;
+};
+
+export type ListTasksError = ListTasksErrors[keyof ListTasksErrors];
+
+export type ListTasksResponses = {
+    /**
+     * Published tasks
+     */
+    200: {
+        items: Array<Task>;
+    };
+};
+
+export type ListTasksResponse = ListTasksResponses[keyof ListTasksResponses];
+
+export type CreateTaskData = {
+    body?: CreateTaskInput;
+    path?: never;
+    query?: never;
+    url: '/v1/tasks';
+};
+
+export type CreateTaskErrors = {
+    /**
+     * Invalid task definition
+     */
+    400: ErrorEnvelope;
+    /**
+     * Authentication required
+     */
+    401: ErrorEnvelope;
+    /**
+     * Learner profile not found
+     */
+    404: ErrorEnvelope;
+};
+
+export type CreateTaskError = CreateTaskErrors[keyof CreateTaskErrors];
+
+export type CreateTaskResponses = {
+    /**
+     * Created speaking task
+     */
+    201: Task;
+};
+
+export type CreateTaskResponse = CreateTaskResponses[keyof CreateTaskResponses];
 
 export type GetLearnerProfileData = {
     body?: never;
@@ -414,33 +986,6 @@ export type UpdateLearnerProfileResponses = {
 
 export type UpdateLearnerProfileResponse = UpdateLearnerProfileResponses[keyof UpdateLearnerProfileResponses];
 
-export type ListTasksData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/v1/tasks';
-};
-
-export type ListTasksErrors = {
-    /**
-     * Authentication required
-     */
-    401: ErrorEnvelope;
-};
-
-export type ListTasksError = ListTasksErrors[keyof ListTasksErrors];
-
-export type ListTasksResponses = {
-    /**
-     * Published tasks
-     */
-    200: {
-        items: Array<Task>;
-    };
-};
-
-export type ListTasksResponse = ListTasksResponses[keyof ListTasksResponses];
-
 export type GetTaskData = {
     body?: never;
     path: {
@@ -475,6 +1020,31 @@ export type GetTaskResponses = {
 };
 
 export type GetTaskResponse = GetTaskResponses[keyof GetTaskResponses];
+
+export type ListSessionsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/sessions';
+};
+
+export type ListSessionsErrors = {
+    /**
+     * Authentication required
+     */
+    401: ErrorEnvelope;
+};
+
+export type ListSessionsError = ListSessionsErrors[keyof ListSessionsErrors];
+
+export type ListSessionsResponses = {
+    /**
+     * Owned session summaries
+     */
+    200: Sessions;
+};
+
+export type ListSessionsResponse = ListSessionsResponses[keyof ListSessionsResponses];
 
 export type CreateSessionData = {
     body?: {
@@ -553,6 +1123,64 @@ export type GetSessionResponses = {
 
 export type GetSessionResponse = GetSessionResponses[keyof GetSessionResponses];
 
+export type ListSessionEvaluationVersionsData = {
+    body?: never;
+    path: {
+        sessionId: string;
+    };
+    query?: never;
+    url: '/v1/sessions/{sessionId}/evaluation/versions';
+};
+
+export type ListSessionEvaluationVersionsErrors = {
+    /**
+     * Authentication required
+     */
+    401: ErrorEnvelope;
+    /**
+     * Session not found
+     */
+    404: ErrorEnvelope;
+};
+
+export type ListSessionEvaluationVersionsError = ListSessionEvaluationVersionsErrors[keyof ListSessionEvaluationVersionsErrors];
+
+export type ListSessionEvaluationVersionsResponses = {
+    /**
+     * Evaluation version summaries
+     */
+    200: EvaluationVersions;
+};
+
+export type ListSessionEvaluationVersionsResponse = ListSessionEvaluationVersionsResponses[keyof ListSessionEvaluationVersionsResponses];
+
+export type ListEvaluationPoliciesData = {
+    body?: never;
+    path: {
+        sessionId: string;
+    };
+    query?: never;
+    url: '/v1/sessions/{sessionId}/evaluation/policies';
+};
+
+export type ListEvaluationPoliciesErrors = {
+    /**
+     * Authentication required
+     */
+    401: ErrorEnvelope;
+};
+
+export type ListEvaluationPoliciesError = ListEvaluationPoliciesErrors[keyof ListEvaluationPoliciesErrors];
+
+export type ListEvaluationPoliciesResponses = {
+    /**
+     * Available evaluation policies
+     */
+    200: EvaluationPolicies;
+};
+
+export type ListEvaluationPoliciesResponse = ListEvaluationPoliciesResponses[keyof ListEvaluationPoliciesResponses];
+
 export type ActivateSessionData = {
     body?: never;
     path: {
@@ -591,6 +1219,78 @@ export type ActivateSessionResponses = {
 };
 
 export type ActivateSessionResponse = ActivateSessionResponses[keyof ActivateSessionResponses];
+
+export type SaveEvaluationFeedbackData = {
+    body?: EvaluationFeedbackInput;
+    path: {
+        sessionId: string;
+        evaluationId: string;
+    };
+    query?: never;
+    url: '/v1/sessions/{sessionId}/evaluation/{evaluationId}/feedback';
+};
+
+export type SaveEvaluationFeedbackErrors = {
+    /**
+     * Invalid feedback
+     */
+    400: ErrorEnvelope;
+    /**
+     * Authentication required
+     */
+    401: ErrorEnvelope;
+    /**
+     * Evaluation or proposal not found
+     */
+    404: ErrorEnvelope;
+};
+
+export type SaveEvaluationFeedbackError = SaveEvaluationFeedbackErrors[keyof SaveEvaluationFeedbackErrors];
+
+export type SaveEvaluationFeedbackResponses = {
+    /**
+     * Saved evaluation feedback
+     */
+    201: EvaluationFeedback;
+};
+
+export type SaveEvaluationFeedbackResponse = SaveEvaluationFeedbackResponses[keyof SaveEvaluationFeedbackResponses];
+
+export type SetEvaluationHumanReviewData = {
+    body?: EvaluationHumanReviewInput;
+    path: {
+        sessionId: string;
+        evaluationId: string;
+    };
+    query?: never;
+    url: '/v1/sessions/{sessionId}/evaluation/{evaluationId}/human-review';
+};
+
+export type SetEvaluationHumanReviewErrors = {
+    /**
+     * Invalid human review status
+     */
+    400: ErrorEnvelope;
+    /**
+     * Authentication required
+     */
+    401: ErrorEnvelope;
+    /**
+     * Evaluation not found
+     */
+    404: ErrorEnvelope;
+};
+
+export type SetEvaluationHumanReviewError = SetEvaluationHumanReviewErrors[keyof SetEvaluationHumanReviewErrors];
+
+export type SetEvaluationHumanReviewResponses = {
+    /**
+     * Saved human review status
+     */
+    201: EvaluationHumanReview;
+};
+
+export type SetEvaluationHumanReviewResponse = SetEvaluationHumanReviewResponses[keyof SetEvaluationHumanReviewResponses];
 
 export type ListSessionTurnsData = {
     body?: never;
@@ -784,3 +1484,353 @@ export type EndSessionResponses = {
 };
 
 export type EndSessionResponse = EndSessionResponses[keyof EndSessionResponses];
+
+export type GetSessionEvaluationData = {
+    body?: never;
+    path: {
+        sessionId: string;
+    };
+    query?: {
+        version?: number;
+    };
+    url: '/v1/sessions/{sessionId}/evaluation';
+};
+
+export type GetSessionEvaluationErrors = {
+    /**
+     * Invalid session ID
+     */
+    400: ErrorEnvelope;
+    /**
+     * Authentication required
+     */
+    401: ErrorEnvelope;
+    /**
+     * Session not found
+     */
+    404: ErrorEnvelope;
+};
+
+export type GetSessionEvaluationError = GetSessionEvaluationErrors[keyof GetSessionEvaluationErrors];
+
+export type GetSessionEvaluationResponses = {
+    /**
+     * Latest evaluation state and result when available
+     */
+    200: SessionEvaluation;
+};
+
+export type GetSessionEvaluationResponse = GetSessionEvaluationResponses[keyof GetSessionEvaluationResponses];
+
+export type RerunSessionEvaluationData = {
+    body?: EvaluationRerunInput;
+    path: {
+        sessionId: string;
+    };
+    query?: never;
+    url: '/v1/sessions/{sessionId}/evaluation/rerun';
+};
+
+export type RerunSessionEvaluationErrors = {
+    /**
+     * Evaluation cannot be rerun from the current state
+     */
+    400: ErrorEnvelope;
+    /**
+     * Authentication required
+     */
+    401: ErrorEnvelope;
+    /**
+     * Session not found
+     */
+    404: ErrorEnvelope;
+    /**
+     * Evaluation rerun conflicted with another command
+     */
+    409: ErrorEnvelope;
+};
+
+export type RerunSessionEvaluationError = RerunSessionEvaluationErrors[keyof RerunSessionEvaluationErrors];
+
+export type RerunSessionEvaluationResponses = {
+    /**
+     * New evaluation version queued
+     */
+    201: EvaluationRerun;
+};
+
+export type RerunSessionEvaluationResponse = RerunSessionEvaluationResponses[keyof RerunSessionEvaluationResponses];
+
+export type AskEvaluationTutorData = {
+    body?: EvaluationTutorInput;
+    path: {
+        sessionId: string;
+    };
+    query?: never;
+    url: '/v1/sessions/{sessionId}/evaluation/tutor';
+};
+
+export type AskEvaluationTutorErrors = {
+    /**
+     * Evaluation is incomplete or the question is invalid
+     */
+    400: ErrorEnvelope;
+    /**
+     * Authentication required
+     */
+    401: ErrorEnvelope;
+    /**
+     * Session or transcript segment not found
+     */
+    404: ErrorEnvelope;
+    /**
+     * Evaluation tutor is temporarily unavailable
+     */
+    503: ErrorEnvelope;
+};
+
+export type AskEvaluationTutorError = AskEvaluationTutorErrors[keyof AskEvaluationTutorErrors];
+
+export type AskEvaluationTutorResponses = {
+    /**
+     * Grounded post-task tutor answer
+     */
+    201: EvaluationTutor;
+};
+
+export type AskEvaluationTutorResponse = AskEvaluationTutorResponses[keyof AskEvaluationTutorResponses];
+
+export type CreateRealtimeConnectionData = {
+    body?: never;
+    path: {
+        sessionId: string;
+    };
+    query?: never;
+    url: '/v1/sessions/{sessionId}/realtime/connection';
+};
+
+export type CreateRealtimeConnectionErrors = {
+    /**
+     * Session cannot be connected
+     */
+    400: ErrorEnvelope;
+    /**
+     * Authentication required
+     */
+    401: ErrorEnvelope;
+    /**
+     * Session not found
+     */
+    404: ErrorEnvelope;
+};
+
+export type CreateRealtimeConnectionError = CreateRealtimeConnectionErrors[keyof CreateRealtimeConnectionErrors];
+
+export type CreateRealtimeConnectionResponses = {
+    /**
+     * Short-lived realtime connection material
+     */
+    201: {
+        applicationSessionId: string;
+        clientSecret: string;
+        expiresAt?: number;
+    };
+};
+
+export type CreateRealtimeConnectionResponse = CreateRealtimeConnectionResponses[keyof CreateRealtimeConnectionResponses];
+
+export type SubmitRealtimeToolCallData = {
+    body?: RealtimeToolCallInput;
+    path: {
+        sessionId: string;
+    };
+    query?: never;
+    url: '/v1/sessions/{sessionId}/realtime/tools';
+};
+
+export type SubmitRealtimeToolCallErrors = {
+    /**
+     * Invalid tool call or session state
+     */
+    400: ErrorEnvelope;
+    /**
+     * Authentication required
+     */
+    401: ErrorEnvelope;
+    /**
+     * Session not found
+     */
+    404: ErrorEnvelope;
+    /**
+     * Concurrent session update
+     */
+    409: ErrorEnvelope;
+};
+
+export type SubmitRealtimeToolCallError = SubmitRealtimeToolCallErrors[keyof SubmitRealtimeToolCallErrors];
+
+export type SubmitRealtimeToolCallResponses = {
+    /**
+     * Validated tool result
+     */
+    201: {
+        accepted: true;
+        duplicate: boolean;
+        eventType: 'hint_used' | 'task_criterion_completed' | 'user_saved_vocabulary' | 'task_completion_requested' | 'language_switch';
+        completionRequested: boolean;
+        providerCallId: string;
+    };
+};
+
+export type SubmitRealtimeToolCallResponse = SubmitRealtimeToolCallResponses[keyof SubmitRealtimeToolCallResponses];
+
+export type ListSessionMediaData = {
+    body?: never;
+    path: {
+        sessionId: string;
+    };
+    query?: never;
+    url: '/v1/sessions/{sessionId}/media';
+};
+
+export type ListSessionMediaErrors = {
+    /**
+     * Authentication required
+     */
+    401: ErrorEnvelope;
+    /**
+     * Session not found
+     */
+    404: ErrorEnvelope;
+};
+
+export type ListSessionMediaError = ListSessionMediaErrors[keyof ListSessionMediaErrors];
+
+export type ListSessionMediaResponses = {
+    /**
+     * Session media references
+     */
+    200: {
+        items: Array<MediaReference>;
+    };
+};
+
+export type ListSessionMediaResponse = ListSessionMediaResponses[keyof ListSessionMediaResponses];
+
+export type CreateMediaUploadData = {
+    body?: {
+        trackKind: 'learner_audio' | 'tutor_audio';
+        mediaType: 'audio/webm' | 'audio/mp4' | 'audio/m4a' | 'audio/ogg' | string;
+    };
+    path: {
+        sessionId: string;
+    };
+    query?: never;
+    url: '/v1/sessions/{sessionId}/media/uploads';
+};
+
+export type CreateMediaUploadErrors = {
+    /**
+     * Invalid media request or session state
+     */
+    400: ErrorEnvelope;
+    /**
+     * Authentication required
+     */
+    401: ErrorEnvelope;
+    /**
+     * Session not found
+     */
+    404: ErrorEnvelope;
+};
+
+export type CreateMediaUploadError = CreateMediaUploadErrors[keyof CreateMediaUploadErrors];
+
+export type CreateMediaUploadResponses = {
+    /**
+     * Pending media reference and short-lived upload URL
+     */
+    201: MediaUpload;
+};
+
+export type CreateMediaUploadResponse = CreateMediaUploadResponses[keyof CreateMediaUploadResponses];
+
+export type FinalizeMediaUploadData = {
+    body?: {
+        byteLength: number;
+        durationMs: number;
+        checksumSha256?: string | null;
+        timelineStartMs: number | null;
+        timelineAlignment: 'exact' | 'estimated' | 'unknown';
+        timelineAlignmentMethod: 'legacy_client_clock' | 'recorder_request' | 'recorder_start_bounds' | 'recorder_stop_duration_bounds' | 'native_sample_clock' | null;
+        timelineUncertaintyMs: number | null;
+    };
+    path: {
+        sessionId: string;
+        mediaId: string;
+    };
+    query?: never;
+    url: '/v1/sessions/{sessionId}/media/{mediaId}/finalize';
+};
+
+export type FinalizeMediaUploadErrors = {
+    /**
+     * Invalid or unavailable media upload
+     */
+    400: ErrorEnvelope;
+    /**
+     * Authentication required
+     */
+    401: ErrorEnvelope;
+    /**
+     * Media reference not found
+     */
+    404: ErrorEnvelope;
+};
+
+export type FinalizeMediaUploadError = FinalizeMediaUploadErrors[keyof FinalizeMediaUploadErrors];
+
+export type FinalizeMediaUploadResponses = {
+    /**
+     * Finalized media reference
+     */
+    201: MediaReference;
+};
+
+export type FinalizeMediaUploadResponse = FinalizeMediaUploadResponses[keyof FinalizeMediaUploadResponses];
+
+export type GetMediaPlaybackData = {
+    body?: never;
+    path: {
+        sessionId: string;
+        mediaId: string;
+    };
+    query?: never;
+    url: '/v1/sessions/{sessionId}/media/{mediaId}/playback';
+};
+
+export type GetMediaPlaybackErrors = {
+    /**
+     * Authentication required
+     */
+    401: ErrorEnvelope;
+    /**
+     * Media reference not found
+     */
+    404: ErrorEnvelope;
+    /**
+     * Media is unavailable or expired
+     */
+    409: ErrorEnvelope;
+};
+
+export type GetMediaPlaybackError = GetMediaPlaybackErrors[keyof GetMediaPlaybackErrors];
+
+export type GetMediaPlaybackResponses = {
+    /**
+     * Private media reference and short-lived playback URL
+     */
+    200: MediaPlayback;
+};
+
+export type GetMediaPlaybackResponse = GetMediaPlaybackResponses[keyof GetMediaPlaybackResponses];

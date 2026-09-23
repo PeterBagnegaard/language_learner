@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { sessionEventInputSchema } from './phase1.contracts.js';
+import {
+  createTaskInputSchema,
+  sessionEventInputSchema,
+} from './phase1.contracts.js';
 
 const clientEventId = '40000000-0000-4000-8000-000000000001';
 const turnId = '30000000-0000-4000-8000-000000000001';
@@ -17,21 +20,6 @@ const validEvents = [
       targetLanguage: 'de',
       targetExpression: 'Eis',
       timestampMs: 100,
-    },
-  },
-  {
-    clientEventId,
-    type: 'learning_candidate',
-    turnId,
-    payload: {
-      candidateType: 'grammar',
-      observedText: 'ein Kugel',
-      suggestedText: 'eine Kugel',
-      concept: 'german.noun.gender',
-      confidence: 0.9,
-      startTimestampMs: 100,
-      endTimestampMs: 500,
-      impact: 'non_blocking',
     },
   },
   {
@@ -75,30 +63,79 @@ const validEvents = [
 ] as const;
 
 describe('sessionEventInputSchema', () => {
-  it('accepts every initial backend-owned event contract', () => {
+  it('accepts every client-ingestible session event contract', () => {
     for (const event of validEvents) {
       expect(sessionEventInputSchema.safeParse(event).success).toBe(true);
     }
   });
 
+  it('rejects the legacy realtime learning-candidate event', () => {
+    expect(
+      sessionEventInputSchema.safeParse({
+        clientEventId,
+        type: 'learning_candidate',
+        turnId,
+        payload: {
+          candidateType: 'grammar',
+          observedText: 'ein Kugel',
+          suggestedText: 'eine Kugel',
+          concept: 'german.noun.gender',
+          confidence: 0.9,
+          startTimestampMs: 100,
+          endTimestampMs: 500,
+          impact: 'non_blocking',
+        },
+      }).success,
+    ).toBe(false);
+  });
+
   it('rejects arbitrary, incomplete, and extended payloads', () => {
     expect(
       sessionEventInputSchema.safeParse({
-        ...validEvents[1],
+        ...validEvents[0],
         payload: { arbitrary: true },
       }).success,
     ).toBe(false);
     expect(
       sessionEventInputSchema.safeParse({
-        ...validEvents[2],
-        payload: { ...validEvents[2].payload, unexpected: true },
+        ...validEvents[1],
+        payload: { ...validEvents[1].payload, unexpected: true },
       }).success,
     ).toBe(false);
     expect(
       sessionEventInputSchema.safeParse({
-        ...validEvents[5],
+        ...validEvents[4],
         turnId: 'not-a-uuid',
       }).success,
+    ).toBe(false);
+  });
+});
+
+describe('createTaskInputSchema', () => {
+  const input = {
+    title: 'Check in at a hotel',
+    scenario: 'The learner arrives at a hotel and speaks to reception.',
+    learnerRole: 'hotel guest',
+    tutorRole: 'hotel receptionist',
+    objective: 'Check in and ask about breakfast',
+    approximateLevel: 'beginner',
+    criteria: ['Confirm the reservation', 'Ask about breakfast'],
+  };
+
+  it('accepts a bounded roleplay definition', () => {
+    expect(createTaskInputSchema.safeParse(input).success).toBe(true);
+  });
+
+  it('requires unique completion goals and rejects unknown fields', () => {
+    expect(
+      createTaskInputSchema.safeParse({
+        ...input,
+        criteria: ['Check in', 'Check in'],
+      }).success,
+    ).toBe(false);
+    expect(
+      createTaskInputSchema.safeParse({ ...input, visualAsset: 'image-1' })
+        .success,
     ).toBe(false);
   });
 });

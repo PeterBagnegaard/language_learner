@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('direct WebRTC proves duplex audio, interruption, tool relay, and clean termination', async ({
+test('durable roleplay persists realtime turns, audio, and clean termination', async ({
   page,
 }) => {
   test.skip(
@@ -32,23 +32,41 @@ test('direct WebRTC proves duplex audio, interruption, tool relay, and clean ter
   });
 
   await page.goto('/');
-  await page.getByRole('button', { name: 'Start spike' }).click();
+  let ended = false;
+  try {
+    await page.getByRole('button', { name: 'Start roleplay' }).click();
 
-  await expect(page.getByText('connected', { exact: true })).toBeVisible();
-  await expect(page.getByText(/Remote audio track received/)).toBeVisible();
-  await expect(page.getByText(/Remote audio playback started/)).toBeVisible();
-  await expect(page.getByText(/Learner speech started/)).toBeVisible();
-  await expect(page.getByText(/Tutor response completed/)).toBeVisible();
-  await expect(
-    page.getByText(/Interruption detected while tutor was responding/),
-  ).toBeVisible();
-  await expect(
-    page.getByText(/Function call validated by application backend/),
-  ).toBeVisible();
+    await expect(page.getByText('connected', { exact: true })).toBeVisible();
+    await expect(page.getByText(/Tutor audio connected/)).toBeVisible();
+    await expect(page.getByText(/Learner speech started/)).toBeVisible();
+    await expect(
+      page.getByText(/Tutor response (completed|incomplete)/),
+    ).toBeVisible();
+    await expect(page.getByText(/learner turn persisted/)).toBeVisible();
+    await expect(page.getByText(/tutor turn persisted/)).toBeVisible();
+    await expect(
+      page.getByText(
+        /Recorded (hint_used|task_criterion_completed|user_saved_vocabulary|language_switch|task_completion_requested)/,
+      ),
+    ).toBeVisible();
 
-  await page.getByRole('button', { name: 'End cleanly' }).click();
-  await expect(
-    page.getByText(/Application session ended cleanly/),
-  ).toBeVisible();
-  await expect(page.getByText('ended', { exact: true })).toBeVisible();
+    const leave = page.getByRole('button', { name: 'Leave task' });
+    if (await leave.isEnabled()) await leave.click();
+    await expect(
+      page.getByText(/learner_audio recording finalized/),
+    ).toBeVisible();
+    await expect(
+      page.getByText(/tutor_audio recording finalized/),
+    ).toBeVisible();
+    await expect(page.getByText(/Session ended:/)).toBeVisible();
+    await expect(page.getByText('ended', { exact: true })).toBeVisible();
+    ended = true;
+  } finally {
+    if (!ended) {
+      const leave = page.getByRole('button', { name: 'Leave task' });
+      if (await leave.isEnabled().catch(() => false)) {
+        await leave.click().catch(() => undefined);
+      }
+    }
+  }
 });

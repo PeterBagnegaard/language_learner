@@ -1,0 +1,108 @@
+package __PACKAGE__
+
+import com.facebook.react.ReactPackage
+import com.facebook.react.bridge.Arguments
+import com.facebook.react.bridge.NativeModule
+import com.facebook.react.bridge.Promise
+import com.facebook.react.bridge.ReactApplicationContext
+import com.facebook.react.bridge.ReactContextBaseJavaModule
+import com.facebook.react.bridge.ReactMethod
+import com.facebook.react.uimanager.ViewManager
+import com.oney.WebRTCModule.WebRTCModuleOptions
+import org.webrtc.audio.JavaAudioDeviceModule
+
+class WebRtcPcmRecorderModule(
+  reactContext: ReactApplicationContext,
+) : ReactContextBaseJavaModule(reactContext) {
+  private val recorder = WebRtcPcmRecorder.getInstance(reactContext)
+
+  init {
+    WebRTCModuleOptions.getInstance().audioDeviceModule =
+      JavaAudioDeviceModule.builder(reactContext)
+        .setEnableVolumeLogger(false)
+        .setSamplesReadyCallback(recorder)
+        .setAudioRecordErrorCallback(recorder)
+        .setAudioRecordStateCallback(recorder)
+        .createAudioDeviceModule()
+  }
+
+  override fun getName() = "WebRtcPcmRecorder"
+
+  @ReactMethod
+  fun arm(promise: Promise) {
+    try {
+      promise.resolve(recorder.arm())
+    } catch (error: RecorderFailure) {
+      promise.reject(error.errorCode, error.message, error)
+    } catch (error: Exception) {
+      promise.reject("E_RECORDER_UNKNOWN", "Could not arm the WebRTC recorder", error)
+    }
+  }
+
+  @ReactMethod
+  fun stop(promise: Promise) {
+    try {
+      val recording = recorder.stop()
+      promise.resolve(
+        Arguments.createMap().apply {
+          putString("uri", recording.uri)
+          putInt("byteLength", recording.byteLength)
+          putInt("durationMs", recording.durationMs)
+          putString("mediaType", "audio/wav")
+          putInt("sampleRate", recording.sampleRate)
+          putInt("channelCount", recording.channelCount)
+          putDouble("captureStartedAtEpochMs", recording.captureStartedAtEpochMs.toDouble())
+          putInt("captureStartUncertaintyMs", recording.captureStartUncertaintyMs)
+        },
+      )
+    } catch (error: RecorderFailure) {
+      promise.reject(error.errorCode, error.message, error)
+    } catch (error: Exception) {
+      promise.reject("E_RECORDER_UNKNOWN", "Could not stop the WebRTC recorder", error)
+    }
+  }
+
+  @ReactMethod
+  fun inspectInputHealth(promise: Promise) {
+    try {
+      val health = recorder.inspectInputHealth()
+      promise.resolve(
+        Arguments.createMap().apply {
+          putBoolean("captureStarted", health.captureStarted)
+          putDouble("sampleCount", health.sampleCount.toDouble())
+          putInt("durationMs", health.durationMs)
+          putInt("sampleRate", health.sampleRate)
+          putInt("channelCount", health.channelCount)
+          putDouble("rmsLevel", health.rmsLevel)
+          putDouble("peakLevel", health.peakLevel)
+          putDouble("positiveZeroCrossingsPerSecond", health.positiveZeroCrossingsPerSecond)
+          putDouble("toneConsistency", health.toneConsistency)
+          putInt("completedWindows", health.completedWindows)
+        },
+      )
+    } catch (error: Exception) {
+      promise.reject("E_RECORDER_HEALTH", "Could not inspect WebRTC input audio", error)
+    }
+  }
+
+  @ReactMethod
+  fun remove(uri: String, promise: Promise) {
+    try {
+      recorder.remove(uri)
+      promise.resolve(null)
+    } catch (error: RecorderFailure) {
+      promise.reject(error.errorCode, error.message, error)
+    } catch (error: Exception) {
+      promise.reject("E_RECORDER_UNKNOWN", "Could not remove the local recording", error)
+    }
+  }
+}
+
+class WebRtcPcmRecorderPackage : ReactPackage {
+  override fun createNativeModules(reactContext: ReactApplicationContext): List<NativeModule> =
+    listOf(WebRtcPcmRecorderModule(reactContext))
+
+  override fun createViewManagers(
+    reactContext: ReactApplicationContext,
+  ): List<ViewManager<*, *>> = emptyList()
+}

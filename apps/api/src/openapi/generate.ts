@@ -10,6 +10,7 @@ import { z } from 'zod';
 extendZodWithOpenApi(z);
 const {
   createSessionInputSchema,
+  createTaskInputSchema,
   endSessionInputSchema,
   errorEnvelopeSchema,
   eventIngestionResponseSchema,
@@ -18,18 +19,44 @@ const {
   learnerResponseSchema,
   sessionEventInputSchema,
   sessionEventResponseSchema,
+  sessionListResponseSchema,
   sessionResponseSchema,
   taskResponseSchema,
   turnInputSchema,
   turnResponseSchema,
 } = await import('../phase1/phase1.contracts.js');
+const {
+  createMediaUploadInputSchema,
+  finalizeMediaUploadInputSchema,
+  mediaPlaybackResponseSchema,
+  mediaReferenceResponseSchema,
+  mediaUploadResponseSchema,
+} = await import('../media/media.contracts.js');
+const { realtimeToolCallInputSchema } = await import(
+  '../realtime/realtime.controller.js'
+);
+const {
+  evaluationFeedbackInputSchema,
+  evaluationFeedbackResponseSchema,
+  evaluationHumanReviewInputSchema,
+  evaluationHumanReviewResponseSchema,
+  evaluationPoliciesResponseSchema,
+  evaluationRerunInputSchema,
+  evaluationRerunResponseSchema,
+  evaluationTutorInputSchema,
+  evaluationTutorResponseSchema,
+  evaluationVersionListResponseSchema,
+  sessionEvaluationResponseSchema,
+} = await import('../evaluation/evaluation.contracts.js');
 
 const registry = new OpenAPIRegistry();
 const schemas = {
   learnerInput: registry.register('LearnerInput', learnerInputSchema),
   learner: registry.register('Learner', learnerResponseSchema),
   task: registry.register('Task', taskResponseSchema),
+  createTaskInput: registry.register('CreateTaskInput', createTaskInputSchema),
   session: registry.register('Session', sessionResponseSchema),
+  sessions: registry.register('Sessions', sessionListResponseSchema),
   turnInput: registry.register('TurnInput', turnInputSchema),
   turn: registry.register('Turn', turnResponseSchema),
   eventInput: registry.register('SessionEventInput', sessionEventInputSchema),
@@ -39,6 +66,60 @@ const schemas = {
     eventIngestionResponseSchema,
   ),
   error: registry.register('ErrorEnvelope', errorEnvelopeSchema),
+  media: registry.register('MediaReference', mediaReferenceResponseSchema),
+  mediaUpload: registry.register('MediaUpload', mediaUploadResponseSchema),
+  mediaPlayback: registry.register(
+    'MediaPlayback',
+    mediaPlaybackResponseSchema,
+  ),
+  realtimeToolCall: registry.register(
+    'RealtimeToolCallInput',
+    realtimeToolCallInputSchema,
+  ),
+  sessionEvaluation: registry.register(
+    'SessionEvaluation',
+    sessionEvaluationResponseSchema,
+  ),
+  evaluationRerun: registry.register(
+    'EvaluationRerun',
+    evaluationRerunResponseSchema,
+  ),
+  evaluationRerunInput: registry.register(
+    'EvaluationRerunInput',
+    evaluationRerunInputSchema,
+  ),
+  evaluationVersions: registry.register(
+    'EvaluationVersions',
+    evaluationVersionListResponseSchema,
+  ),
+  evaluationPolicies: registry.register(
+    'EvaluationPolicies',
+    evaluationPoliciesResponseSchema,
+  ),
+  evaluationFeedbackInput: registry.register(
+    'EvaluationFeedbackInput',
+    evaluationFeedbackInputSchema,
+  ),
+  evaluationFeedback: registry.register(
+    'EvaluationFeedback',
+    evaluationFeedbackResponseSchema,
+  ),
+  evaluationHumanReviewInput: registry.register(
+    'EvaluationHumanReviewInput',
+    evaluationHumanReviewInputSchema,
+  ),
+  evaluationHumanReview: registry.register(
+    'EvaluationHumanReview',
+    evaluationHumanReviewResponseSchema,
+  ),
+  evaluationTutorInput: registry.register(
+    'EvaluationTutorInput',
+    evaluationTutorInputSchema,
+  ),
+  evaluationTutor: registry.register(
+    'EvaluationTutor',
+    evaluationTutorResponseSchema,
+  ),
 };
 const bearerAuth = registry.registerComponent('securitySchemes', 'bearerAuth', {
   type: 'http',
@@ -83,6 +164,21 @@ registry.registerPath({
         }),
       ),
     },
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/v1/tasks',
+  operationId: 'createTask',
+  summary: 'Create a private roleplay task for the authenticated learner',
+  security: secured,
+  request: { body: { content: json(schemas.createTaskInput) } },
+  responses: {
+    201: { description: 'Created speaking task', content: json(schemas.task) },
+    400: errorResponse('Invalid task definition'),
+    401: errorResponse('Authentication required'),
+    404: errorResponse('Learner profile not found'),
   },
 });
 
@@ -147,6 +243,21 @@ registry.registerPath({
 });
 
 registry.registerPath({
+  method: 'get',
+  path: '/v1/sessions',
+  operationId: 'listSessions',
+  summary: 'List recent sessions owned by the authenticated learner',
+  security: secured,
+  responses: {
+    200: {
+      description: 'Owned session summaries',
+      content: json(schemas.sessions),
+    },
+    401: errorResponse('Authentication required'),
+  },
+});
+
+registry.registerPath({
   method: 'post',
   path: '/v1/sessions',
   operationId: 'createSession',
@@ -185,6 +296,39 @@ registry.registerPath({
 });
 
 registry.registerPath({
+  method: 'get',
+  path: '/v1/sessions/{sessionId}/evaluation/versions',
+  operationId: 'listSessionEvaluationVersions',
+  summary: 'List immutable evaluation versions for an owned session',
+  security: secured,
+  request: { params: sessionIdParameters },
+  responses: {
+    200: {
+      description: 'Evaluation version summaries',
+      content: json(schemas.evaluationVersions),
+    },
+    401: errorResponse('Authentication required'),
+    404: errorResponse('Session not found'),
+  },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/v1/sessions/{sessionId}/evaluation/policies',
+  operationId: 'listEvaluationPolicies',
+  summary: 'List versioned evaluator policies available for experiments',
+  security: secured,
+  request: { params: sessionIdParameters },
+  responses: {
+    200: {
+      description: 'Available evaluation policies',
+      content: json(schemas.evaluationPolicies),
+    },
+    401: errorResponse('Authentication required'),
+  },
+});
+
+registry.registerPath({
   method: 'post',
   path: '/v1/sessions/{sessionId}/activate',
   operationId: 'activateSession',
@@ -197,6 +341,56 @@ registry.registerPath({
     401: errorResponse('Authentication required'),
     404: errorResponse('Session not found'),
     409: errorResponse('Concurrent session update'),
+  },
+});
+
+const evaluationFeedbackParameters = sessionIdParameters.extend({
+  evaluationId: z
+    .string()
+    .uuid()
+    .openapi({
+      param: { name: 'evaluationId', in: 'path' },
+    }),
+});
+registry.registerPath({
+  method: 'post',
+  path: '/v1/sessions/{sessionId}/evaluation/{evaluationId}/feedback',
+  operationId: 'saveEvaluationFeedback',
+  summary: 'Save developer quality feedback separately from evaluation truth',
+  security: secured,
+  request: {
+    params: evaluationFeedbackParameters,
+    body: { content: json(schemas.evaluationFeedbackInput) },
+  },
+  responses: {
+    201: {
+      description: 'Saved evaluation feedback',
+      content: json(schemas.evaluationFeedback),
+    },
+    400: errorResponse('Invalid feedback'),
+    401: errorResponse('Authentication required'),
+    404: errorResponse('Evaluation or proposal not found'),
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/v1/sessions/{sessionId}/evaluation/{evaluationId}/human-review',
+  operationId: 'setEvaluationHumanReview',
+  summary: 'Mark an evaluation version as reviewed or representative',
+  security: secured,
+  request: {
+    params: evaluationFeedbackParameters,
+    body: { content: json(schemas.evaluationHumanReviewInput) },
+  },
+  responses: {
+    201: {
+      description: 'Saved human review status',
+      content: json(schemas.evaluationHumanReview),
+    },
+    400: errorResponse('Invalid human review status'),
+    401: errorResponse('Authentication required'),
+    404: errorResponse('Evaluation not found'),
   },
 });
 
@@ -293,6 +487,216 @@ registry.registerPath({
     401: errorResponse('Authentication required'),
     404: errorResponse('Session not found'),
     409: errorResponse('Concurrent session update'),
+  },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/v1/sessions/{sessionId}/evaluation',
+  operationId: 'getSessionEvaluation',
+  summary: 'Poll the latest versioned evaluation for an owned session',
+  security: secured,
+  request: {
+    params: sessionIdParameters,
+    query: z.strictObject({
+      version: z.coerce.number().int().positive().optional(),
+    }),
+  },
+  responses: {
+    200: {
+      description: 'Latest evaluation state and result when available',
+      content: json(schemas.sessionEvaluation),
+    },
+    400: errorResponse('Invalid session ID'),
+    401: errorResponse('Authentication required'),
+    404: errorResponse('Session not found'),
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/v1/sessions/{sessionId}/evaluation/rerun',
+  operationId: 'rerunSessionEvaluation',
+  summary: 'Queue a new evaluation version without destroying prior results',
+  security: secured,
+  request: {
+    params: sessionIdParameters,
+    body: { content: json(schemas.evaluationRerunInput) },
+  },
+  responses: {
+    201: {
+      description: 'New evaluation version queued',
+      content: json(schemas.evaluationRerun),
+    },
+    400: errorResponse('Evaluation cannot be rerun from the current state'),
+    401: errorResponse('Authentication required'),
+    404: errorResponse('Session not found'),
+    409: errorResponse('Evaluation rerun conflicted with another command'),
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/v1/sessions/{sessionId}/evaluation/tutor',
+  operationId: 'askEvaluationTutor',
+  summary: 'Ask about one transcript segment from a completed review',
+  security: secured,
+  request: {
+    params: sessionIdParameters,
+    body: { content: json(schemas.evaluationTutorInput) },
+  },
+  responses: {
+    201: {
+      description: 'Grounded post-task tutor answer',
+      content: json(schemas.evaluationTutor),
+    },
+    400: errorResponse('Evaluation is incomplete or the question is invalid'),
+    401: errorResponse('Authentication required'),
+    404: errorResponse('Session or transcript segment not found'),
+    503: errorResponse('Evaluation tutor is temporarily unavailable'),
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/v1/sessions/{sessionId}/realtime/connection',
+  operationId: 'createRealtimeConnection',
+  summary: 'Mint short-lived connection material for an owned task session',
+  security: secured,
+  request: { params: sessionIdParameters },
+  responses: {
+    201: {
+      description: 'Short-lived realtime connection material',
+      content: json(
+        z.strictObject({
+          applicationSessionId: z.string().uuid(),
+          clientSecret: z.string(),
+          expiresAt: z.number().optional(),
+        }),
+      ),
+    },
+    400: errorResponse('Session cannot be connected'),
+    401: errorResponse('Authentication required'),
+    404: errorResponse('Session not found'),
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/v1/sessions/{sessionId}/realtime/tools',
+  operationId: 'submitRealtimeToolCall',
+  summary: 'Validate and apply a realtime tutor tool request',
+  security: secured,
+  request: {
+    params: sessionIdParameters,
+    body: { content: json(schemas.realtimeToolCall) },
+  },
+  responses: {
+    201: {
+      description: 'Validated tool result',
+      content: json(
+        z.strictObject({
+          accepted: z.literal(true),
+          duplicate: z.boolean(),
+          eventType: z.enum([
+            'hint_used',
+            'task_criterion_completed',
+            'user_saved_vocabulary',
+            'task_completion_requested',
+            'language_switch',
+          ]),
+          completionRequested: z.boolean(),
+          providerCallId: z.string(),
+        }),
+      ),
+    },
+    400: errorResponse('Invalid tool call or session state'),
+    401: errorResponse('Authentication required'),
+    404: errorResponse('Session not found'),
+    409: errorResponse('Concurrent session update'),
+  },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/v1/sessions/{sessionId}/media',
+  operationId: 'listSessionMedia',
+  summary: 'List private media references for an owned session',
+  security: secured,
+  request: { params: sessionIdParameters },
+  responses: {
+    200: {
+      description: 'Session media references',
+      content: json(z.strictObject({ items: z.array(schemas.media) })),
+    },
+    401: errorResponse('Authentication required'),
+    404: errorResponse('Session not found'),
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/v1/sessions/{sessionId}/media/uploads',
+  operationId: 'createMediaUpload',
+  summary: 'Create a private pending media reference and upload URL',
+  security: secured,
+  request: {
+    params: sessionIdParameters,
+    body: { content: json(createMediaUploadInputSchema) },
+  },
+  responses: {
+    201: {
+      description: 'Pending media reference and short-lived upload URL',
+      content: json(schemas.mediaUpload),
+    },
+    400: errorResponse('Invalid media request or session state'),
+    401: errorResponse('Authentication required'),
+    404: errorResponse('Session not found'),
+  },
+});
+
+const mediaIdParameters = sessionIdParameters.extend({
+  mediaId: z
+    .string()
+    .uuid()
+    .openapi({ param: { name: 'mediaId', in: 'path' } }),
+});
+registry.registerPath({
+  method: 'post',
+  path: '/v1/sessions/{sessionId}/media/{mediaId}/finalize',
+  operationId: 'finalizeMediaUpload',
+  summary: 'Verify and finalize an uploaded media object',
+  security: secured,
+  request: {
+    params: mediaIdParameters,
+    body: { content: json(finalizeMediaUploadInputSchema) },
+  },
+  responses: {
+    201: {
+      description: 'Finalized media reference',
+      content: json(schemas.media),
+    },
+    400: errorResponse('Invalid or unavailable media upload'),
+    401: errorResponse('Authentication required'),
+    404: errorResponse('Media reference not found'),
+  },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/v1/sessions/{sessionId}/media/{mediaId}/playback',
+  operationId: 'getMediaPlayback',
+  summary: 'Create a short-lived playback URL for owned retained media',
+  security: secured,
+  request: { params: mediaIdParameters },
+  responses: {
+    200: {
+      description: 'Private media reference and short-lived playback URL',
+      content: json(schemas.mediaPlayback),
+    },
+    401: errorResponse('Authentication required'),
+    404: errorResponse('Media reference not found'),
+    409: errorResponse('Media is unavailable or expired'),
   },
 });
 

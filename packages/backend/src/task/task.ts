@@ -13,9 +13,15 @@ export type RoleplayTask = {
   version: number;
   type: 'roleplay';
   title: string;
+  scenario: string;
   primaryLanguage: string;
   targetLanguage: string;
-  approximateLevel: string;
+  approximateLevel:
+    | 'beginner'
+    | 'elementary'
+    | 'intermediate'
+    | 'upper_intermediate'
+    | 'advanced';
   learnerRole: string;
   tutorRole: string;
   objective: string;
@@ -44,6 +50,7 @@ export type TaskSnapshot = Pick<
   | 'version'
   | 'type'
   | 'title'
+  | 'scenario'
   | 'primaryLanguage'
   | 'targetLanguage'
   | 'learnerRole'
@@ -58,6 +65,7 @@ export function snapshotTask(task: RoleplayTask): TaskSnapshot {
     version: task.version,
     type: task.type,
     title: task.title,
+    scenario: task.scenario,
     primaryLanguage: task.primaryLanguage,
     targetLanguage: task.targetLanguage,
     learnerRole: task.learnerRole,

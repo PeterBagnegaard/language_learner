@@ -4,7 +4,7 @@ Status: approved for initial implementation
 Sources: `PRODUCT.md` and `ARCHITECTURE.md`  
 Scope: implementation planning only; no application behavior is implemented here.
 
-Implementation progress: Phase 0 and Phase 1 completed; Phase 2 is next (2026-08-20).
+Implementation progress: Phase 0, Phase 1, and Phase 2 implementation and acceptance completed. Phase 3 is implemented; its quality gate remains pending human-spoken golden cases and an end-to-end retained-session run.
 
 ## 1. Constraints Carried Forward
 
@@ -13,7 +13,7 @@ Implementation progress: Phase 0 and Phase 1 completed; Phase 2 is next (2026-08
 - Realtime conversation and post-session evaluation are separate paths with separate provider interfaces.
 - Audio is source evidence. Live transcripts and evaluation transcripts are distinct and neither may silently become the other.
 - AI output is an untrusted proposal until it passes schema, ownership, state, and application-rule validation.
-- Learning candidates, verified observations, aggregated patterns, and review items are separate records with traceable evidence.
+- Evaluation proposals, verified observations, aggregated patterns, and review items are separate records with traceable evidence.
 - Task success is deterministic at the application level where possible and independent of linguistic accuracy.
 - Post-session work is asynchronous and must not block the realtime interaction.
 - The MVP selects approximately 2–4 learning priorities per completed task.
@@ -22,17 +22,17 @@ The MVP explicitly excludes formal placement testing, comprehensive pronunciatio
 
 ## 2. Core Domains
 
-| Domain        | Owns                                                                                                                     | Does not own                                                |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------- |
-| Identity/Auth | Authentication boundary, authenticated learner identity, authorization checks                                            | Learner pedagogy or provider credentials exposed to clients |
-| Learner       | L1, L2, approximate level, tutor preferences, evidence-backed patterns                                                   | Precise proficiency scores                                  |
-| Task          | Roleplay and visual-description definitions, criteria, difficulty, target concepts, asset references                     | Client-specific presentation or session outcome             |
-| Session       | Lifecycle, turns, live/evaluation transcript references, structured events, criterion evidence, deterministic outcome    | Final language judgments                                    |
-| Realtime      | Provider session configuration, short-lived access, tutor policy, tool contracts, connection lifecycle integration       | Durable learner-model mutations or authoritative evaluation |
-| Evaluation    | Versioned evaluation runs, candidate verification, complete-transcript analysis, structured observations, prioritization | Direct overwrite of learner patterns                        |
-| Review        | Review items, due queue, immediate retrieval, simple scheduling, attempts                                                | Sophisticated adaptive scheduling                           |
-| Learning      | Evidence aggregation from observations and attempts into simple pattern states; future-task reuse signals                | A full curriculum or opaque mastery percentages             |
-| Media         | Object references, upload/finalization, timestamp-addressable audio, image assets, retention/deletion                    | Large blobs stored in relational rows                       |
+| Domain        | Owns                                                                                                                                  | Does not own                                                                             |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Identity/Auth | Authentication boundary, authenticated learner identity, authorization checks                                                         | Learner pedagogy or provider credentials exposed to clients                              |
+| Learner       | L1, L2, approximate level, tutor preferences, evidence-backed patterns                                                                | Precise proficiency scores                                                               |
+| Task          | Roleplay and visual-description definitions, criteria, difficulty, target concepts, asset references                                  | Client-specific presentation or session outcome                                          |
+| Session       | Lifecycle, turns, live/evaluation transcript references, structured events, criterion evidence, deterministic outcome                 | Final language judgments                                                                 |
+| Realtime      | Provider session configuration, short-lived access, conversation policy, interaction-evidence tools, connection lifecycle integration | Linguistic error discovery, durable learner-model mutations, or authoritative evaluation |
+| Evaluation    | Versioned evaluation runs, complete-transcript error discovery, proposal verification, structured observations, prioritization        | Direct overwrite of learner patterns                                                     |
+| Review        | Review items, due queue, immediate retrieval, simple scheduling, attempts                                                             | Sophisticated adaptive scheduling                                                        |
+| Learning      | Evidence aggregation from observations and attempts into simple pattern states; future-task reuse signals                             | A full curriculum or opaque mastery percentages                                          |
+| Media         | Object references, upload/finalization, timestamp-addressable audio, image assets, retention/deletion                                 | Large blobs stored in relational rows                                                    |
 
 Cross-cutting capabilities are schema validation, idempotency, background jobs, privacy/deletion, auditability, observability, and provider adapters.
 
@@ -138,8 +138,8 @@ Implementation requirements:
 ### Evaluation
 
 1. A worker finalizes turns/media and produces a faithful timestamped evaluation transcript.
-2. The evaluator scans the entire learner transcript and separately loads candidates, hints, task evidence, profile, and relevant prior patterns.
-3. Candidates are accepted, rejected, marked uncertain, or merged; missed observations may also be discovered.
+2. The evaluator scans the entire learner transcript and separately loads hints, task evidence, profile, and relevant prior patterns.
+3. It produces structured proposals, then accepts, rejects, marks uncertain, or merges them against source evidence.
 4. Schema-constrained output is validated against source evidence and application limits.
 5. A versioned evaluation and observations are persisted transactionally.
 6. The application selects approximately 2–4 priorities, then queues explanations/review creation and pattern aggregation.
@@ -156,19 +156,19 @@ Implementation requirements:
 
 The following choices should be recorded as ADRs before their dependent phase begins.
 
-| Decision                                 | Recommended MVP default                                                                                                    | Needed by                      | Validation needed                                                                                                                     |
-| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
-| Realtime provider and topology           | OpenAI-direct WebRTC using backend-minted short-lived credentials, with validated event relay to the backend               | Phase 0 spike                  | Prove browser and Expo development-build support, tool-event delivery, interruption/turn-taking, and clean termination before Phase 1 |
-| Audio capture/storage shape              | Learner and agent per-turn objects plus timestamps; session manifest in the database                                       | Phase 2                        | Confirm provider export and reliable mobile upload/resume behavior                                                                    |
-| Authentication                           | Clerk; a provider adapter maps Clerk subjects to internal user IDs                                                         | Phase 0                        | Configure account deletion semantics, mobile deep links, authorized parties, and deployment origins                                   |
-| API style                                | Versioned REST/OpenAPI for durable operations; realtime transport separate                                                 | Phase 1                        | Set error, pagination, idempotency-key, and compatibility conventions                                                                 |
-| Evaluation transcription/model providers | One adapter implementation each, selected through configuration                                                            | Phase 3                        | Test mistake preservation, code switching, timestamps, structured-output reliability, cost/latency                                    |
-| Data residency and retention             | Configurable 30-day default audio retention; private objects; signed, short-lived reads; session/account deletion workflow | Before storing real user audio | Product/legal decision on consent, regions, and transcript/evidence retention after audio deletion                                    |
-| Review grading                           | Conservative structured model/rules result with `correct`, `incorrect`, and `uncertain`                                    | Phase 4                        | Decide when speech needs transcription/audio review and whether learners can self-correct                                             |
-| Explicit saved vocabulary representation | Keep it as a validated `user_saved_vocabulary` session event initially; ReviewItems reference that event                   | Phase 1                        | Confirm whether vocabulary later needs an independent lifecycle beyond review and evidence                                            |
-| Supported language pair(s)               | English L1 and German L2 for the first task set; generic BCP 47 language fields                                            | Phase 1                        | Prompts, fixtures, evaluation quality, and seeded tasks must test the generic model                                                   |
-| Visual assets                            | Curated, licensed assets uploaded through an admin/seed workflow                                                           | Phase 6                        | Licensing, attribution, moderation, and image dimensions                                                                              |
-| Deployment platform                      | One region, API and worker from one artifact, managed PostgreSQL and S3-compatible storage                                 | Before shared environment      | Provider compatibility, secrets, migration and backup process                                                                         |
+| Decision                                 | Recommended MVP default                                                                                                    | Needed by                      | Validation needed                                                                                                                                 |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Realtime provider and topology           | OpenAI-direct WebRTC using backend-minted short-lived credentials, with validated event relay to the backend               | Phase 0 spike                  | Prove browser and Expo development-build support, tool-event delivery, interruption/turn-taking, and clean termination before Phase 1             |
+| Audio capture/storage shape              | Private learner/agent session tracks plus relative turn timestamps and nullable future per-turn references                 | Phase 2                        | Web captures both tracks; mobile captures the learner track. Remote tutor-track export on native clients remains an evaluation-quality follow-up. |
+| Authentication                           | Clerk; a provider adapter maps Clerk subjects to internal user IDs                                                         | Phase 0                        | Configure account deletion semantics, mobile deep links, authorized parties, and deployment origins                                               |
+| API style                                | Versioned REST/OpenAPI for durable operations; realtime transport separate                                                 | Phase 1                        | Set error, pagination, idempotency-key, and compatibility conventions                                                                             |
+| Evaluation transcription/model providers | One adapter implementation each, selected through configuration                                                            | Phase 3                        | Test mistake preservation, code switching, timestamps, structured-output reliability, cost/latency                                                |
+| Data residency and retention             | Configurable 30-day default audio retention; private objects; signed, short-lived reads; session/account deletion workflow | Before storing real user audio | Product/legal decision on consent, regions, and transcript/evidence retention after audio deletion                                                |
+| Review grading                           | Conservative structured model/rules result with `correct`, `incorrect`, and `uncertain`                                    | Phase 4                        | Decide when speech needs transcription/audio review and whether learners can self-correct                                                         |
+| Explicit saved vocabulary representation | Keep it as a validated `user_saved_vocabulary` session event initially; ReviewItems reference that event                   | Phase 1                        | Confirm whether vocabulary later needs an independent lifecycle beyond review and evidence                                                        |
+| Supported language pair(s)               | English L1 and German L2 for the first task set; generic BCP 47 language fields                                            | Phase 1                        | Prompts, fixtures, evaluation quality, and seeded tasks must test the generic model                                                               |
+| Visual assets                            | Curated, licensed assets uploaded through an admin/seed workflow                                                           | Phase 6                        | Licensing, attribution, moderation, and image dimensions                                                                                          |
+| Deployment platform                      | One region, API and worker from one artifact, managed PostgreSQL and S3-compatible storage                                 | Before shared environment      | Provider compatibility, secrets, migration and backup process                                                                                     |
 
 The realtime topology is the highest-risk technical decision. A short executable spike precedes Phase 1. The web spike uses browser WebRTC APIs; the mobile spike uses an Expo development build with `react-native-webrtc` because Expo Go cannot load its native module. If direct OpenAI WebRTC cannot deliver audio, interruption, tool events, and clean termination consistently on both platforms, stop before Phase 1 and reconsider the gateway boundary without changing Session-domain contracts.
 
@@ -213,18 +213,40 @@ Exit: API tests prove a learner can create a session, persist turns/events, sati
 
 - Implement the selected `RealtimeTutorProvider`, backend policy/configuration builder, and short-lived connection flow or gateway.
 - Add microphone/playback/connection lifecycle UI to web and mobile.
-- Persist live transcripts, turn timing, hint/candidate/criterion/save/completion events, and media references.
+- Persist live transcripts, turn timing, hint/criterion/save/completion events, and media references.
 - Finalize session/media state and enqueue evaluation without blocking the conversation.
 
 Exit: web and mobile complete the same seeded spoken roleplay through shared backend behavior, including L1 help and recorded evidence.
 
 ### Phase 3 — Evaluation
 
+- Record the replaceable evaluation-strategy boundary. Retain the versioned
+  golden harness as representation infrastructure, while using representative
+  per-conversation human review as the current quality workflow.
 - Implement durable job execution, retries, status, and idempotency.
 - Add faithful evaluation transcription and maintain the live/evaluation transcript distinction.
-- Implement complete-transcript evaluation, candidate disposition, missed-observation discovery, evidence validation, and versioned output.
+- Implement complete-transcript error discovery, proposal disposition, evidence validation, and versioned output.
 - Enforce conservative schemas and selection of approximately 2–4 priorities.
 - Add targeted audio retrieval hooks for uncertain/acoustic-sensitive spans.
+- Snapshot versioned evaluator policies and persist safe structured traces for
+  all five evaluation stages so retained sessions can be compared without
+  repeating the roleplay.
+- Keep developer judgments about useful, unimportant, incorrect, and missed
+  findings separate from authoritative observations.
+- Add a hybrid evaluator that runs blind learner-audio and
+  transcript discovery in parallel, groups candidates into application-owned
+  learner evidence episodes, and uses a separately configured adjudicator with
+  bounded concurrency. Enforce active-episode output ownership and share
+  acoustic disagreement across duplicate hypotheses. Use it as the experimental
+  learner-review default with `communication_first_v1`, while explicitly
+  excluding its observations from longitudinal progress measurement. Preserve
+  both baselines as selectable diagnostic/configuration options.
+- Support provenance-validated replay of a completed hybrid run's immutable
+  transcript and discovery artifacts so adjudication changes can be compared on
+  identical evidence without repeating provider discovery.
+- Run repeatable golden evaluations that measure error preservation, false
+  positives, proposal recall, correction quality, evidence alignment, and
+  uncertainty handling without requiring a new live roleplay.
 
 Exit: ending a session asynchronously yields traceable structured observations and a task outcome; reruns create a new evaluation version without duplication or data loss.
 
@@ -233,6 +255,16 @@ Exit: ending a session asynchronously yields traceable structured observations a
 - Generate concise explanations grounded in learner evidence.
 - Implement immediate productive retrieval, ReviewItem and ReviewAttempt APIs, due queue, and the simple schedule.
 - Build shared-flow web/mobile evaluation and review screens while retaining platform-native audio controls.
+- Build an annotated conversation timeline with secure retained-audio playback,
+  transcript following, and seekable accepted-observation markers. Internal
+  diagnostics may reuse it to show all proposal dispositions.
+- Preserve original audio evidence and create background AAC/MP4 playback
+  derivatives for retained formats that are not portable across supported
+  clients.
+- Persist the platform clock method and uncertainty used for session-track
+  alignment. Validate clock-based alignment across web, iOS, and Android before
+  considering content-based/VAD calibration; VAD calibration is not MVP scope
+  unless measurements demonstrate a material problem.
 
 Exit: a learner retrieves each selected item immediately, later sees it due again, and stores a graded attempt as new evidence.
 

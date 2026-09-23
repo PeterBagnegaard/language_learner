@@ -51,6 +51,18 @@ export type SessionState = {
 
 export type EndReason = 'natural' | 'learner_exit' | 'time_limit' | 'failure';
 
+export function evaluationRerunStatus(
+  current: SessionStatus,
+): Extract<SessionStatus, 'awaiting_evaluation'> {
+  if (current !== 'review_ready') {
+    throw new DomainError(
+      'invalid_state',
+      `Evaluation rerun requires review_ready; received ${current}`,
+    );
+  }
+  return 'awaiting_evaluation';
+}
+
 export class Session {
   private constructor(private state: SessionState) {}
 
