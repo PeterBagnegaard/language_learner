@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { ActivateSessionData, ActivateSessionErrors, ActivateSessionResponses, AddSessionTurnData, AddSessionTurnErrors, AddSessionTurnResponses, AskEvaluationTutorData, AskEvaluationTutorErrors, AskEvaluationTutorResponses, CreateMediaUploadData, CreateMediaUploadErrors, CreateMediaUploadResponses, CreateRealtimeConnectionData, CreateRealtimeConnectionErrors, CreateRealtimeConnectionResponses, CreateSessionData, CreateSessionErrors, CreateSessionResponses, CreateTaskData, CreateTaskErrors, CreateTaskResponses, EndSessionData, EndSessionErrors, EndSessionResponses, FinalizeMediaUploadData, FinalizeMediaUploadErrors, FinalizeMediaUploadResponses, GetHealthData, GetHealthResponses, GetLearnerProfileData, GetLearnerProfileErrors, GetLearnerProfileResponses, GetMediaPlaybackData, GetMediaPlaybackErrors, GetMediaPlaybackResponses, GetSessionData, GetSessionErrors, GetSessionEvaluationData, GetSessionEvaluationErrors, GetSessionEvaluationResponses, GetSessionResponses, GetTaskData, GetTaskErrors, GetTaskResponses, IngestSessionEventData, IngestSessionEventErrors, IngestSessionEventResponses, ListEvaluationPoliciesData, ListEvaluationPoliciesErrors, ListEvaluationPoliciesResponses, ListSessionEvaluationVersionsData, ListSessionEvaluationVersionsErrors, ListSessionEvaluationVersionsResponses, ListSessionEventsData, ListSessionEventsErrors, ListSessionEventsResponses, ListSessionMediaData, ListSessionMediaErrors, ListSessionMediaResponses, ListSessionsData, ListSessionsErrors, ListSessionsResponses, ListSessionTurnsData, ListSessionTurnsErrors, ListSessionTurnsResponses, ListTasksData, ListTasksErrors, ListTasksResponses, RerunSessionEvaluationData, RerunSessionEvaluationErrors, RerunSessionEvaluationResponses, SaveEvaluationFeedbackData, SaveEvaluationFeedbackErrors, SaveEvaluationFeedbackResponses, SetEvaluationHumanReviewData, SetEvaluationHumanReviewErrors, SetEvaluationHumanReviewResponses, SubmitRealtimeToolCallData, SubmitRealtimeToolCallErrors, SubmitRealtimeToolCallResponses, UpdateLearnerProfileData, UpdateLearnerProfileErrors, UpdateLearnerProfileResponses } from './types.gen';
+import type { ActivateSessionData, ActivateSessionErrors, ActivateSessionResponses, AddSessionTurnData, AddSessionTurnErrors, AddSessionTurnResponses, AskEvaluationTutorData, AskEvaluationTutorErrors, AskEvaluationTutorResponses, CreateDictionaryEntryData, CreateDictionaryEntryErrors, CreateDictionaryEntryResponses, CreateMediaUploadData, CreateMediaUploadErrors, CreateMediaUploadResponses, CreateRealtimeConnectionData, CreateRealtimeConnectionErrors, CreateRealtimeConnectionResponses, CreateSessionData, CreateSessionErrors, CreateSessionResponses, CreateTaskData, CreateTaskErrors, CreateTaskResponses, DeleteDictionaryEntryData, DeleteDictionaryEntryErrors, DeleteDictionaryEntryResponses, EndSessionData, EndSessionErrors, EndSessionResponses, FinalizeMediaUploadData, FinalizeMediaUploadErrors, FinalizeMediaUploadResponses, GetHealthData, GetHealthResponses, GetLearnerProfileData, GetLearnerProfileErrors, GetLearnerProfileResponses, GetMediaPlaybackData, GetMediaPlaybackErrors, GetMediaPlaybackResponses, GetSessionData, GetSessionErrors, GetSessionEvaluationData, GetSessionEvaluationErrors, GetSessionEvaluationResponses, GetSessionResponses, GetTaskData, GetTaskErrors, GetTaskResponses, IngestSessionEventData, IngestSessionEventErrors, IngestSessionEventResponses, ListDictionaryData, ListDictionaryErrors, ListDictionaryResponses, ListEvaluationPoliciesData, ListEvaluationPoliciesErrors, ListEvaluationPoliciesResponses, ListSessionEvaluationVersionsData, ListSessionEvaluationVersionsErrors, ListSessionEvaluationVersionsResponses, ListSessionEventsData, ListSessionEventsErrors, ListSessionEventsResponses, ListSessionMediaData, ListSessionMediaErrors, ListSessionMediaResponses, ListSessionsData, ListSessionsErrors, ListSessionsResponses, ListSessionTurnsData, ListSessionTurnsErrors, ListSessionTurnsResponses, ListTasksData, ListTasksErrors, ListTasksResponses, MatchDictionaryTextData, MatchDictionaryTextErrors, MatchDictionaryTextResponses, PreviewDictionaryPatternData, PreviewDictionaryPatternErrors, PreviewDictionaryPatternResponses, RerunSessionEvaluationData, RerunSessionEvaluationErrors, RerunSessionEvaluationResponses, SaveEvaluationFeedbackData, SaveEvaluationFeedbackErrors, SaveEvaluationFeedbackResponses, SetEvaluationHumanReviewData, SetEvaluationHumanReviewErrors, SetEvaluationHumanReviewResponses, SubmitRealtimeToolCallData, SubmitRealtimeToolCallErrors, SubmitRealtimeToolCallResponses, UpdateDictionaryEntryData, UpdateDictionaryEntryErrors, UpdateDictionaryEntryResponses, UpdateLearnerProfileData, UpdateLearnerProfileErrors, UpdateLearnerProfileResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -316,4 +316,74 @@ export const getMediaPlayback = <ThrowOnError extends boolean = false>(options: 
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/v1/sessions/{sessionId}/media/{mediaId}/playback',
     ...options
+});
+
+/**
+ * listDictionary
+ */
+export const listDictionary = <ThrowOnError extends boolean = false>(options: Options<ListDictionaryData, ThrowOnError>): RequestResult<ListDictionaryResponses, ListDictionaryErrors, ThrowOnError> => (options.client ?? client).get<ListDictionaryResponses, ListDictionaryErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/dictionary',
+    ...options
+});
+
+/**
+ * createDictionaryEntry
+ */
+export const createDictionaryEntry = <ThrowOnError extends boolean = false>(options?: Options<CreateDictionaryEntryData, ThrowOnError>): RequestResult<CreateDictionaryEntryResponses, CreateDictionaryEntryErrors, ThrowOnError> => (options?.client ?? client).post<CreateDictionaryEntryResponses, CreateDictionaryEntryErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/dictionary',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options?.headers
+    }
+});
+
+/**
+ * deleteDictionaryEntry
+ */
+export const deleteDictionaryEntry = <ThrowOnError extends boolean = false>(options: Options<DeleteDictionaryEntryData, ThrowOnError>): RequestResult<DeleteDictionaryEntryResponses, DeleteDictionaryEntryErrors, ThrowOnError> => (options.client ?? client).delete<DeleteDictionaryEntryResponses, DeleteDictionaryEntryErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/dictionary/{id}',
+    ...options
+});
+
+/**
+ * updateDictionaryEntry
+ */
+export const updateDictionaryEntry = <ThrowOnError extends boolean = false>(options: Options<UpdateDictionaryEntryData, ThrowOnError>): RequestResult<UpdateDictionaryEntryResponses, UpdateDictionaryEntryErrors, ThrowOnError> => (options.client ?? client).put<UpdateDictionaryEntryResponses, UpdateDictionaryEntryErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/dictionary/{id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * matchDictionaryText
+ */
+export const matchDictionaryText = <ThrowOnError extends boolean = false>(options?: Options<MatchDictionaryTextData, ThrowOnError>): RequestResult<MatchDictionaryTextResponses, MatchDictionaryTextErrors, ThrowOnError> => (options?.client ?? client).post<MatchDictionaryTextResponses, MatchDictionaryTextErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/dictionary/matches',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options?.headers
+    }
+});
+
+/**
+ * previewDictionaryPattern
+ */
+export const previewDictionaryPattern = <ThrowOnError extends boolean = false>(options?: Options<PreviewDictionaryPatternData, ThrowOnError>): RequestResult<PreviewDictionaryPatternResponses, PreviewDictionaryPatternErrors, ThrowOnError> => (options?.client ?? client).post<PreviewDictionaryPatternResponses, PreviewDictionaryPatternErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/dictionary/preview',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options?.headers
+    }
 });

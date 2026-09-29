@@ -695,3 +695,75 @@ The MVP is successful as a product prototype when a learner can:
 11. have later performance stored as new learner evidence.
 
 The MVP does not need to prove long-term learning efficacy before launch, but it must make that efficacy measurable.
+
+## 17. Personal Dictionary
+
+Learners can maintain private dictionary entries containing a language, name,
+notes and optional alternative surface forms. The entry name itself is always
+matched, even when there are no alternatives. A nonempty description or note is
+required to create or update an entry. Notes belong to the entry and are shared
+by every form. Saving an entry records learner intent, not a claim of mastery or
+an accepted evaluation observation.
+
+In web conversation review and in practice after the conversation has ended,
+the same dictionary transcript component colors saved words and provides their
+entry names and descriptions on hover. Selecting or tapping a word opens its
+notes, including on touch devices. Dictionary lookup remains unavailable during
+an active practice conversation. Selecting a word shows all matching individual and
+multi-word entries. Forms may be consecutive or separated by a bounded gap
+(e.g. `habe … gesehen`). Selecting a match highlights its participating words;
+intervening words remain unhighlighted. Overlapping and ambiguous matches are
+allowed. Learners can select multiple words, create entries, attach forms to
+existing entries, preview patterns, and edit or delete entries in a dictionary
+screen. Forms match case-insensitively and accent-sensitively within one
+sentence and transcript segment; gap limits are editable from zero to 20 words.
+
+New entries created from the dictionary screen use the learning language selected
+on the overview. The dictionary is scoped to that language, without language
+labels or a separate language filter.
+Entries created from a transcript use that conversation’s language. Editing an
+existing entry preserves its language.
+
+The first delivery provides shared backend contracts and the web UI. Automatic
+conjugation generation, grammatical disambiguation, native mobile dictionary
+screens, and automatic conversion of realtime vocabulary events are deferred.
+
+### 17.1 Main entries and children
+
+An independent main entry may have children; a child has one main entry and no
+children. Both have their own notes and patterns. Parents must belong
+to the same learner and language. Existing entries remain independent main entries.
+Identically spelled forms may belong to different entries.
+
+Selecting transcript words opens tabs for directly matching entries: children
+first, then shorter matches. One tab's notes are shown at a time. Each child shows
+an expandable main-entry reference with shared notes. Ambiguous tab
+labels include their main entry. Parent relationships alone do not create tabs.
+The learner can reassign a child or make it independent in the editor. A main
+entry with children cannot be deleted until those children are reassigned or detached.
+
+### 17.2 Descriptions and field guidance
+
+Example sentences are editable text in the description, not a separate field.
+Creating an entry from a transcript prefills its description with `Example: `
+followed by the source passage. Existing descriptions are never overwritten when
+editing an entry or attaching a form. Legacy examples are appended to descriptions
+in their original order during migration. Field help is available through info
+buttons on hover, keyboard focus, and click/tap; Escape dismisses it. Alternative
+forms share one entry's notes, while children have their own notes.
+
+The dictionary toolbar has a search input with placeholder `Search` and an `Add`
+action on its right. Opening the editor replaces that action with a `Cancel` tab
+attached to the editor’s upper-right edge; cancelling closes the editor.
+
+Existing dictionary entries are edited inside their own cards, separately from
+the Add panel. A top-right Edit action opens the card editor. Delete is available
+only while editing and requires an explicit confirmation; cancelling deletion
+keeps the entry. The Add panel is separated from the search input by the same
+spacing used between Search and its attached Cancel tab.
+
+Dictionary browsing and transcript lookup are always scoped to the learner and
+selected language. Browsing loads entries in pages; transcript lookup considers
+the complete dictionary regardless of browsing pages. A lookup remains pending
+until all matches have been checked. Failure or a dictionary change during lookup
+shows a retry action rather than presenting incomplete highlights as complete.

@@ -11,6 +11,10 @@ import {
   type Session,
   type SessionEvaluation,
 } from '@language-learner/api-client';
+import {
+  DictionaryProvider,
+  DictionaryText,
+} from '../../../dictionary/dictionary-ui';
 import { useParams } from 'next/navigation';
 import {
   FormEvent,
@@ -275,204 +279,215 @@ function CompletedReview({
   );
 
   return (
-    <main className="review-shell">
-      <a className="back-link" href="/">
-        {t('common.backHome')}
-      </a>
-      <section className="review-summary">
-        <div className="review-hero">
-          <div>
-            <p className="eyebrow">{t('review.label')}</p>
-            <h1>{session.task.title}</h1>
-            <p>{session.task.objective}</p>
+    <DictionaryProvider>
+      <main className="review-shell">
+        <a className="back-link" href="/">
+          {t('common.backHome')}
+        </a>
+        <section className="review-summary">
+          <div className="review-hero">
+            <div>
+              <p className="eyebrow">{t('review.label')}</p>
+              <h1>{session.task.title}</h1>
+              <p>{session.task.objective}</p>
+            </div>
+            <div className="review-score" aria-label={t('review.taskResult')}>
+              <strong>
+                {session.completedCriterionIds.length}/
+                {session.task.criteria.length}
+              </strong>
+              <span>{t('review.taskGoalsCompleted')}</span>
+            </div>
           </div>
-          <div className="review-score" aria-label={t('review.taskResult')}>
-            <strong>
-              {session.completedCriterionIds.length}/
-              {session.task.criteria.length}
-            </strong>
-            <span>{t('review.taskGoalsCompleted')}</span>
-          </div>
-        </div>
-        <div className="review-overview">
-          <div>
-            <h2>
-              {recommended.length > 0
-                ? t(
-                    recommended.length === 1
-                      ? 'review.learningOpportunityOne'
-                      : 'review.learningOpportunityMany',
-                    { count: recommended.length },
-                  )
-                : t('review.conversationComplete')}
-            </h2>
-            <p>{t('review.instructions')}</p>
-          </div>
-          <div className="review-chips">
-            {recommended.map((observation) => (
-              <button
-                className="review-chip"
-                key={observation.id}
-                onClick={() => {
-                  const segment = evaluation.transcript.find((item) =>
-                    observationMatchesSegment(observation, item),
-                  );
-                  if (segment) setSelectedSegmentId(segment.id);
-                  const seekMs = Math.max(
-                    0,
-                    observationStart(observation) - 750,
-                  );
-                  playback.seek(seekMs);
-                  scrollToTranscript(seekMs, segment?.id);
-                }}
-              >
-                {phenomenonLabel(observation, t)}
-              </button>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className="card conversation-player">
-        <div className="compact-playback-controls">
-          <button
-            aria-label={
-              playback.playing
-                ? t('review.pauseConversation')
-                : t('review.playConversation')
-            }
-            className="playback-toggle"
-            onClick={playback.playing ? playback.pause : playback.play}
-            title={
-              playback.playing
-                ? t('review.pauseConversation')
-                : t('review.playConversation')
-            }
-          >
-            {playback.playing ? <PauseIcon /> : <PlayIcon />}
-          </button>
-          <div className="timeline learner-timeline">
-            <input
-              aria-label={t('review.position')}
-              type="range"
-              min={0}
-              max={playback.durationMs}
-              value={Math.min(playback.currentMs, playback.durationMs)}
-              onChange={(event) => {
-                const seekMs = Number(event.target.value);
-                playback.seek(seekMs);
-                scrollToTranscript(seekMs);
-              }}
-            />
-            <div className="timeline-markers">
-              {observations.map((observation) => (
+          <div className="review-overview">
+            <div>
+              <h2>
+                {recommended.length > 0
+                  ? t(
+                      recommended.length === 1
+                        ? 'review.learningOpportunityOne'
+                        : 'review.learningOpportunityMany',
+                      { count: recommended.length },
+                    )
+                  : t('review.conversationComplete')}
+              </h2>
+              <p>{t('review.instructions')}</p>
+            </div>
+            <div className="review-chips">
+              {recommended.map((observation) => (
                 <button
-                  aria-label={t('review.jumpTo', {
-                    label: phenomenonLabel(observation, t),
-                  })}
-                  className={`timeline-marker learning ${
-                    selectedSegment &&
-                    observationMatchesSegment(observation, selectedSegment)
-                      ? 'selected'
-                      : ''
-                  }`}
-                  data-tooltip={phenomenonLabel(observation, t)}
+                  className="review-chip"
                   key={observation.id}
                   onClick={() => {
                     const segment = evaluation.transcript.find((item) =>
                       observationMatchesSegment(observation, item),
                     );
                     if (segment) setSelectedSegmentId(segment.id);
-                    const seekMs = observationStart(observation);
+                    const seekMs = Math.max(
+                      0,
+                      observationStart(observation) - 750,
+                    );
                     playback.seek(seekMs);
                     scrollToTranscript(seekMs, segment?.id);
                   }}
-                  style={{
-                    left: `${(observationStart(observation) / playback.durationMs) * 100}%`,
-                  }}
-                />
+                >
+                  {phenomenonLabel(observation, t)}
+                </button>
               ))}
             </div>
-            <div className="timeline-time">
-              <span>{formatTime(playback.currentMs)}</span>
-              <span>{formatTime(playback.durationMs)}</span>
-            </div>
           </div>
-        </div>
-        {playback.playbackError ? (
-          <p className="error-banner">{playback.playbackError}</p>
-        ) : null}
-        {tracks.length === 0 ? (
-          <p className="muted">{t('review.audioUnavailable')}</p>
-        ) : null}
-        {tracks.map((track) => (
-          <audio
-            key={track.media.id}
-            preload="metadata"
-            ref={(element) => playback.registerAudio(track.media.id, element)}
-            src={track.playback.url}
-          />
-        ))}
-      </section>
-
-      <div className="review-columns">
-        <section className="card learner-transcript">
-          <p className="eyebrow">{t('review.transcript')}</p>
-          <ol>
-            {evaluation.transcript.map((segment) => {
-              const segmentObservations = segment.turnId
-                ? (observationsByTurn.get(segment.turnId) ?? [])
-                : observations.filter((observation) =>
-                    overlapsObservation(segment, observation),
-                  );
-              const active =
-                playback.currentMs >= segment.startMs &&
-                playback.currentMs <= segment.endMs;
-              return (
-                <li
-                  className={`${segment.speaker} ${active ? 'active-turn' : ''} ${segment.id === selectedSegmentId ? 'selected-for-tutor' : ''}`}
-                  key={segment.id}
-                  ref={(element) => {
-                    if (element)
-                      transcriptItemRefs.current.set(segment.id, element);
-                    else transcriptItemRefs.current.delete(segment.id);
-                  }}
-                >
-                  <button
-                    className="transcript-time"
-                    onClick={() => playback.playFrom(segment.startMs)}
-                  >
-                    {formatTime(segment.startMs)}
-                  </button>
-                  <div>
-                    <div className="transcript-turn-heading">
-                      <span className="speaker-label">{segment.speaker}</span>
-                      <button
-                        className="ask-sentence-button"
-                        onClick={() => setSelectedSegmentId(segment.id)}
-                      >
-                        {t('review.askTutor')} <span aria-hidden="true">→</span>
-                      </button>
-                    </div>
-                    <p>{segment.text}</p>
-                    {segment.speaker === 'learner'
-                      ? segmentObservations.map((observation) => (
-                          <ObservationCard
-                            key={observation.id}
-                            observation={observation}
-                          />
-                        ))
-                      : null}
-                  </div>
-                </li>
-              );
-            })}
-          </ol>
         </section>
 
-        <TutorPanel segment={selectedSegment} sessionId={sessionId} />
-      </div>
-    </main>
+        <section className="card conversation-player">
+          <div className="compact-playback-controls">
+            <button
+              aria-label={
+                playback.playing
+                  ? t('review.pauseConversation')
+                  : t('review.playConversation')
+              }
+              className="playback-toggle"
+              onClick={playback.playing ? playback.pause : playback.play}
+              title={
+                playback.playing
+                  ? t('review.pauseConversation')
+                  : t('review.playConversation')
+              }
+            >
+              {playback.playing ? <PauseIcon /> : <PlayIcon />}
+            </button>
+            <div className="timeline learner-timeline">
+              <input
+                aria-label={t('review.position')}
+                type="range"
+                min={0}
+                max={playback.durationMs}
+                value={Math.min(playback.currentMs, playback.durationMs)}
+                onChange={(event) => {
+                  const seekMs = Number(event.target.value);
+                  playback.seek(seekMs);
+                  scrollToTranscript(seekMs);
+                }}
+              />
+              <div className="timeline-markers">
+                {observations.map((observation) => (
+                  <button
+                    aria-label={t('review.jumpTo', {
+                      label: phenomenonLabel(observation, t),
+                    })}
+                    className={`timeline-marker learning ${
+                      selectedSegment &&
+                      observationMatchesSegment(observation, selectedSegment)
+                        ? 'selected'
+                        : ''
+                    }`}
+                    data-tooltip={phenomenonLabel(observation, t)}
+                    key={observation.id}
+                    onClick={() => {
+                      const segment = evaluation.transcript.find((item) =>
+                        observationMatchesSegment(observation, item),
+                      );
+                      if (segment) setSelectedSegmentId(segment.id);
+                      const seekMs = observationStart(observation);
+                      playback.seek(seekMs);
+                      scrollToTranscript(seekMs, segment?.id);
+                    }}
+                    style={{
+                      left: `${(observationStart(observation) / playback.durationMs) * 100}%`,
+                    }}
+                  />
+                ))}
+              </div>
+              <div className="timeline-time">
+                <span>{formatTime(playback.currentMs)}</span>
+                <span>{formatTime(playback.durationMs)}</span>
+              </div>
+            </div>
+          </div>
+          {playback.playbackError ? (
+            <p className="error-banner">{playback.playbackError}</p>
+          ) : null}
+          {tracks.length === 0 ? (
+            <p className="muted">{t('review.audioUnavailable')}</p>
+          ) : null}
+          {tracks.map((track) => (
+            <audio
+              key={track.media.id}
+              preload="metadata"
+              ref={(element) => playback.registerAudio(track.media.id, element)}
+              src={track.playback.url}
+            />
+          ))}
+        </section>
+
+        <div className="review-columns">
+          <section className="card learner-transcript">
+            <a href="/dictionary">Your dictionary →</a>
+            <p>
+              Select a word to see your notes. Enable “Select multiple words” to
+              save a phrase or separated words.
+            </p>
+            <p className="eyebrow">{t('review.transcript')}</p>
+            <ol>
+              {evaluation.transcript.map((segment) => {
+                const segmentObservations = segment.turnId
+                  ? (observationsByTurn.get(segment.turnId) ?? [])
+                  : observations.filter((observation) =>
+                      overlapsObservation(segment, observation),
+                    );
+                const active =
+                  playback.currentMs >= segment.startMs &&
+                  playback.currentMs <= segment.endMs;
+                return (
+                  <li
+                    className={`${segment.speaker} ${active ? 'active-turn' : ''} ${segment.id === selectedSegmentId ? 'selected-for-tutor' : ''}`}
+                    key={segment.id}
+                    ref={(element) => {
+                      if (element)
+                        transcriptItemRefs.current.set(segment.id, element);
+                      else transcriptItemRefs.current.delete(segment.id);
+                    }}
+                  >
+                    <button
+                      className="transcript-time"
+                      onClick={() => playback.playFrom(segment.startMs)}
+                    >
+                      {formatTime(segment.startMs)}
+                    </button>
+                    <div>
+                      <div className="transcript-turn-heading">
+                        <span className="speaker-label">{segment.speaker}</span>
+                        <button
+                          className="ask-sentence-button"
+                          onClick={() => setSelectedSegmentId(segment.id)}
+                        >
+                          {t('review.askTutor')}{' '}
+                          <span aria-hidden="true">→</span>
+                        </button>
+                      </div>
+                      <DictionaryText
+                        text={segment.text}
+                        language={session.task.targetLanguage}
+                      />
+                      {segment.speaker === 'learner'
+                        ? segmentObservations.map((observation) => (
+                            <ObservationCard
+                              key={observation.id}
+                              observation={observation}
+                            />
+                          ))
+                        : null}
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          </section>
+
+          <TutorPanel segment={selectedSegment} sessionId={sessionId} />
+        </div>
+      </main>
+    </DictionaryProvider>
   );
 }
 

@@ -208,3 +208,24 @@ Connect DBeaver's PostgreSQL driver directly to the host port exposed by the dev
 - SSL: disabled for local development
 
 MinIO is available at `http://localhost:9000`, with its local console at `http://localhost:9001`.
+
+### Personal dictionary
+
+Open **Your dictionary** from the overview, or select a word in a completed
+conversation review. Enable **Select multiple words** to save consecutive or
+separated words, then create an entry or attach a form to an existing entry.
+Forms such as `habe … gesehen` share the entry's description and notes. New transcript entries prefill the description with an editable example sentence. The editor
+supports a bounded gap and a preview sentence. Matching is backend-owned and
+uses the exact displayed transcript text.
+
+Apply migrations with `pnpm db:migrate` before using the dictionary. The new
+schema is `0025_personal_dictionary.sql`. Migration checksum failures indicate
+pre-existing database/repository drift and must be reconciled without resetting
+learner data or blindly replacing stored checksums.
+
+Run `pnpm check` for type checks and unit tests. For persistence and ownership
+verification, set `TEST_DATABASE_URL` to a disposable database whose name ends
+in `_test`, then run `pnpm --filter @language-learner/api exec vitest run
+src/dictionary/dictionary.integration.test.ts`. With the web dev server running,
+`pnpm exec playwright test tests/dictionary-web.spec.ts` checks the editor and
+transcript UI using isolated browser fixtures, including a narrow viewport.

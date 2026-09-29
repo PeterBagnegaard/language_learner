@@ -14,3 +14,4 @@ export * from './session/session-event.js';
 export * from './shared/domain-error.js';
 export * from './task/fixtures.js';
 export * from './task/task.js';
+export * from './dictionary/dictionary.js';

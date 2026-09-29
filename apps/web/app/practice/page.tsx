@@ -30,6 +30,10 @@ import {
 } from '@language-learner/openai-realtime';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLearnerLanguage } from '../i18n/learner-language-provider';
+import {
+  DictionaryProvider,
+  DictionaryText,
+} from '../dictionary/dictionary-ui';
 import { webRecordingAlignment } from '../recording-alignment';
 
 const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
@@ -596,162 +600,172 @@ export default function Home() {
   }, [finish, status]);
 
   return (
-    <main className="practice-shell">
-      <section className="card practice-task-card">
-        <p className="eyebrow">{t('practice.eyebrow')}</p>
-        <h1>{displayedTask?.title ?? t('practice.fallbackTitle')}</h1>
-        {displayedTask ? (
-          <div className="practice-task-description">
-            <p>{displayedTask.scenario}</p>
-            <dl>
-              <div>
-                <dt>{t('create.learnerRole')}</dt>
-                <dd>{displayRole(displayedTask.learnerRole)}</dd>
-              </div>
-              <div>
-                <dt>{t('create.tutorRole')}</dt>
-                <dd>{displayRole(displayedTask.tutorRole)}</dd>
-              </div>
-              <div>
-                <dt>{t('create.objective')}</dt>
-                <dd>{displayedTask.objective}</dd>
-              </div>
-            </dl>
-            <p className="muted">
+    <DictionaryProvider enabled={status === 'ended'}>
+      <main className="practice-shell">
+        <section className="card practice-task-card">
+          <p className="eyebrow">{t('practice.eyebrow')}</p>
+          <h1>{displayedTask?.title ?? t('practice.fallbackTitle')}</h1>
+          {displayedTask ? (
+            <div className="practice-task-description">
+              <p>{displayedTask.scenario}</p>
+              <dl>
+                <div>
+                  <dt>{t('create.learnerRole')}</dt>
+                  <dd>{displayRole(displayedTask.learnerRole)}</dd>
+                </div>
+                <div>
+                  <dt>{t('create.tutorRole')}</dt>
+                  <dd>{displayRole(displayedTask.tutorRole)}</dd>
+                </div>
+                <div>
+                  <dt>{t('create.objective')}</dt>
+                  <dd>{displayedTask.objective}</dd>
+                </div>
+              </dl>
+              <p className="muted">
+                {t('practice.description', {
+                  targetLanguage,
+                  primaryLanguage,
+                })}
+              </p>
+            </div>
+          ) : (
+            <p>
               {t('practice.description', {
                 targetLanguage,
                 primaryLanguage,
               })}
             </p>
+          )}
+          <div className="controls practice-controls">
+            {showStart ? (
+              <button
+                onClick={() => void start()}
+                disabled={!activeTask || status === 'connecting'}
+              >
+                {status === 'connecting'
+                  ? t('practice.gettingReady')
+                  : t('practice.start')}
+              </button>
+            ) : null}
+            {status === 'connected' ? (
+              <div className="practice-live-notice" role="status">
+                <span aria-hidden="true" />
+                {t('practice.conversationStarted')}
+              </div>
+            ) : null}
+            {showLeave ? (
+              <button
+                className="secondary practice-leave-button"
+                disabled={status === 'ending'}
+                onClick={leaveTask}
+              >
+                {t('practice.leave')}
+              </button>
+            ) : null}
           </div>
-        ) : (
-          <p>
-            {t('practice.description', {
-              targetLanguage,
-              primaryLanguage,
-            })}
-          </p>
-        )}
-        <div className="controls practice-controls">
-          {showStart ? (
-            <button
-              onClick={() => void start()}
-              disabled={!activeTask || status === 'connecting'}
-            >
-              {status === 'connecting'
-                ? t('practice.gettingReady')
-                : t('practice.start')}
-            </button>
+          {!activeTask ? (
+            <p className="instruction">{t('practice.noTask')}</p>
           ) : null}
-          {status === 'connected' ? (
-            <div className="practice-live-notice" role="status">
-              <span aria-hidden="true" />
-              {t('practice.conversationStarted')}
-            </div>
-          ) : null}
-          {showLeave ? (
-            <button
-              className="secondary practice-leave-button"
-              disabled={status === 'ending'}
-              onClick={leaveTask}
+        </section>
+        <div className="practice-conversation-layout">
+          <section
+            className={`card learner-transcript practice-live-transcript ${waitingForConversation ? 'is-waiting' : ''}`}
+            aria-live="polite"
+            ref={transcriptPanelRef}
+          >
+            <p className="eyebrow">{t('practice.liveTranscript')}</p>
+            {transcript.length === 0 ? (
+              <p className="muted">{t('practice.noTurns')}</p>
+            ) : null}
+            <ol>
+              {transcript.map((turn) => (
+                <li className={turn.speaker} key={turn.id}>
+                  <div>
+                    <div className="transcript-turn-heading">
+                      <span className="speaker-label">{turn.speaker}</span>
+                    </div>
+                    {status === 'ended' && session ? (
+                      <DictionaryText
+                        text={turn.text}
+                        language={session.task.targetLanguage}
+                      />
+                    ) : (
+                      <p>{turn.text}</p>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </section>
+          {displayedTask ? (
+            <aside
+              className={`card practice-goals ${waitingForConversation ? 'is-waiting' : ''}`}
             >
-              {t('practice.leave')}
-            </button>
+              <p className="eyebrow">{t('create.goals')}</p>
+              <ol>
+                {displayedTask.criteria.map((criterion) => {
+                  const completed = completedCriterionIds.has(criterion.id);
+                  return (
+                    <li
+                      className={completed ? 'completed' : ''}
+                      key={criterion.id}
+                    >
+                      <span className="goal-status" aria-hidden="true">
+                        {completed ? '✓' : criterion.position}
+                      </span>
+                      <span>{criterion.description}</span>
+                    </li>
+                  );
+                })}
+              </ol>
+              {session ? (
+                <p className="practice-goal-progress">
+                  {t('practice.outcome', {
+                    outcome: session.taskOutcome ?? t('practice.inProgress'),
+                    completed: session.completedCriterionIds.length,
+                    total: session.task.criteria.length,
+                  })}
+                </p>
+              ) : null}
+            </aside>
           ) : null}
         </div>
-        {!activeTask ? (
-          <p className="instruction">{t('practice.noTask')}</p>
-        ) : null}
-      </section>
-      <div className="practice-conversation-layout">
-        <section
-          className={`card learner-transcript practice-live-transcript ${waitingForConversation ? 'is-waiting' : ''}`}
-          aria-live="polite"
-          ref={transcriptPanelRef}
-        >
-          <p className="eyebrow">{t('practice.liveTranscript')}</p>
-          {transcript.length === 0 ? (
-            <p className="muted">{t('practice.noTurns')}</p>
-          ) : null}
-          <ol>
-            {transcript.map((turn) => (
-              <li className={turn.speaker} key={turn.id}>
+        {session && conversationStarted && status === 'ended' ? (
+          <section className="card review-status" aria-live="polite">
+            <p className="eyebrow">{t('practice.yourReview')}</p>
+            {evaluation?.evaluation?.status === 'completed' ? (
+              <>
+                <h2>{t('practice.reviewReady')}</h2>
+                <p>{t('practice.reviewReadyDescription')}</p>
+                <a
+                  className="button-link"
+                  href={`/sessions/${session.id}/review`}
+                >
+                  {t('practice.openReview')}
+                </a>
+              </>
+            ) : evaluation?.evaluation?.status === 'failed' ? (
+              <>
+                <h2>{t('practice.reviewFailed')}</h2>
+                <p>
+                  {evaluation.evaluation.failureMessage ??
+                    t('practice.tryLater')}
+                </p>
+              </>
+            ) : (
+              <div className="evaluation-progress">
+                <span className="spinner" aria-hidden="true" />
                 <div>
-                  <div className="transcript-turn-heading">
-                    <span className="speaker-label">{turn.speaker}</span>
-                  </div>
-                  <p>{turn.text}</p>
+                  <h2>{t('practice.preparingReview')}</h2>
+                  <p>{t('practice.preparingReviewDescription')}</p>
                 </div>
-              </li>
-            ))}
-          </ol>
-        </section>
-        {displayedTask ? (
-          <aside
-            className={`card practice-goals ${waitingForConversation ? 'is-waiting' : ''}`}
-          >
-            <p className="eyebrow">{t('create.goals')}</p>
-            <ol>
-              {displayedTask.criteria.map((criterion) => {
-                const completed = completedCriterionIds.has(criterion.id);
-                return (
-                  <li
-                    className={completed ? 'completed' : ''}
-                    key={criterion.id}
-                  >
-                    <span className="goal-status" aria-hidden="true">
-                      {completed ? '✓' : criterion.position}
-                    </span>
-                    <span>{criterion.description}</span>
-                  </li>
-                );
-              })}
-            </ol>
-            {session ? (
-              <p className="practice-goal-progress">
-                {t('practice.outcome', {
-                  outcome: session.taskOutcome ?? t('practice.inProgress'),
-                  completed: session.completedCriterionIds.length,
-                  total: session.task.criteria.length,
-                })}
-              </p>
-            ) : null}
-          </aside>
-        ) : null}
-      </div>
-      {session && conversationStarted && status === 'ended' ? (
-        <section className="card review-status" aria-live="polite">
-          <p className="eyebrow">{t('practice.yourReview')}</p>
-          {evaluation?.evaluation?.status === 'completed' ? (
-            <>
-              <h2>{t('practice.reviewReady')}</h2>
-              <p>{t('practice.reviewReadyDescription')}</p>
-              <a
-                className="button-link"
-                href={`/sessions/${session.id}/review`}
-              >
-                {t('practice.openReview')}
-              </a>
-            </>
-          ) : evaluation?.evaluation?.status === 'failed' ? (
-            <>
-              <h2>{t('practice.reviewFailed')}</h2>
-              <p>
-                {evaluation.evaluation.failureMessage ?? t('practice.tryLater')}
-              </p>
-            </>
-          ) : (
-            <div className="evaluation-progress">
-              <span className="spinner" aria-hidden="true" />
-              <div>
-                <h2>{t('practice.preparingReview')}</h2>
-                <p>{t('practice.preparingReviewDescription')}</p>
               </div>
-            </div>
-          )}
-        </section>
-      ) : null}
-    </main>
+            )}
+          </section>
+        ) : null}
+      </main>
+    </DictionaryProvider>
   );
 }
 

@@ -1252,3 +1252,46 @@ The architecture is sufficient for the first product prototype when:
 12. review attempts can update evidence about learner patterns;
 13. no client contains authoritative pedagogical business logic;
 14. AI provider integrations can be changed without rewriting the domain model.
+
+## 26. Personal Dictionary
+
+The dictionary is a separate learner-owned domain. PostgreSQL stores entries
+with shared notes and bounded structured forms. A form contains
+literal parts and a maximum intervening-word count; ellipsis is editor syntax,
+not executable regular expression syntax. Entry updates use revisions to reject
+stale writes. Learner deletion cascades to dictionary entries.
+
+The shared backend owns Unicode tokenization, validation, and matching. APIs
+return every matching occurrence with UTF-16 offsets into the unchanged input
+text. Occurrences are computed on demand and are not persisted, so transcript
+or dictionary edits cannot leave durable stale highlights. Clients own selection,
+pattern editing, and rendering only. Lookup text is not persisted by the matching
+endpoint. Dictionary entries do not update evaluator findings or learner mastery.
+See ADR 0024 for matching limitations and initial delivery scope.
+
+Dictionary entries also carry an optional self-referencing parentId. Mutations
+serialize per learner and enforce a two-level, same-owner, same-language hierarchy
+inside transactions. Parent deletion requires explicit reassignment or detachment
+of children. Matching prioritizes children and then shorter occurrences in the
+backend. The shared client renders direct-match tabs and expandable parent notes.
+
+Dictionary management lists are searched and paginated by the API. The web
+client requests a bounded page (50 entries by default) and requests subsequent
+pages only when needed; query filtering runs against names, descriptions, and
+forms on the server. List results include parent names and child counts for
+display without loading the rest of the dictionary. Transcript matching returns
+only matched entries and their parent context, so clients do not preload the
+dictionary to render lookup results.
+
+Dictionary example sentences live in description text. Migration 0027 preserves
+legacy examples there and removes their separate storage/API field. Description
+limits accommodate the migrated text. Changed rows increment revision to reject
+stale edits made before migration.
+
+Transcript lookup filters by learner and required language in SQL and uses
+resumable matching. Bounded work/result pages expose continuation tokens bound to
+the input and dictionary revisions; they never silently discard later matches.
+The shared API client assembles a complete lookup using backend ordering keys.
+Clients display pending/failure states until completion, with retry after changes
+or failures. Matching metadata is separate from the notes fetched for matches.
+See ADR 0024 for continuation consistency and performance limits.

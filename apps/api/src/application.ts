@@ -20,7 +20,7 @@ export async function createApplication(
   app.useGlobalFilters(new ApiErrorFilter());
   app.enableCors({
     origin: config.WEB_ORIGIN,
-    methods: ['GET', 'PATCH', 'POST'],
+    methods: ['GET', 'PATCH', 'POST', 'PUT', 'DELETE'],
   });
   return app;
 }

@@ -1,3 +1,5 @@
+import { DictionaryController } from './dictionary/dictionary.controller.js';
+import { DictionaryService } from './dictionary/dictionary.service.js';
 import { type DynamicModule, Module } from '@nestjs/common';
 import { DatabaseConnection } from '@language-learner/database';
 import { AuthGuard, AUTHENTICATOR } from './auth/auth.guard.js';
@@ -26,6 +28,7 @@ export class AppModule {
     return {
       module: AppModule,
       controllers: [
+        DictionaryController,
         HealthController,
         EvaluationController,
         RealtimeController,
@@ -33,6 +36,7 @@ export class AppModule {
         MediaController,
       ],
       providers: [
+        DictionaryService,
         { provide: 'APP_CONFIG', useValue: config },
         {
           provide: EvaluationQueryRepository,

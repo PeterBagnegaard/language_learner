@@ -849,6 +849,112 @@ export type EvaluationTutor = {
     answer: string;
 };
 
+export type DictionaryEntry = {
+    parentId?: string | null;
+    language: string;
+    name: string;
+    description: string;
+    forms: Array<{
+        parts: Array<string>;
+        maxGap?: number;
+    }>;
+    id: string;
+    revision: number;
+};
+
+export type DictionaryListItem = {
+    parentId?: string | null;
+    language: string;
+    name: string;
+    description: string;
+    forms: Array<{
+        parts: Array<string>;
+        maxGap?: number;
+    }>;
+    id: string;
+    revision: number;
+    parentName: string | null;
+    childCount: number;
+};
+
+export type DictionaryInput = {
+    parentId?: string | null;
+    language: string;
+    name: string;
+    description: string;
+    forms: Array<{
+        parts: Array<string>;
+        maxGap?: number;
+    }>;
+};
+
+export type DictionaryMatches = {
+    sentences: Array<{
+        start: number;
+        end: number;
+    }>;
+    tokens: Array<{
+        text: string;
+        start: number;
+        end: number;
+        sentence: number;
+    }>;
+    matches: Array<{
+        entryId: string;
+        sortKey: [
+            number,
+            number
+        ];
+        formIndex: number;
+        ranges: Array<{
+            start: number;
+            end: number;
+        }>;
+    }>;
+    truncated: boolean;
+};
+
+export type DictionaryLookup = {
+    sentences: Array<{
+        start: number;
+        end: number;
+    }>;
+    tokens: Array<{
+        text: string;
+        start: number;
+        end: number;
+        sentence: number;
+    }>;
+    matches: Array<{
+        entryId: string;
+        sortKey: [
+            number,
+            number
+        ];
+        formIndex: number;
+        ranges: Array<{
+            start: number;
+            end: number;
+        }>;
+    }>;
+    truncated: boolean;
+    entries: Array<{
+        parentId?: string | null;
+        language: string;
+        name: string;
+        description: string;
+        forms: Array<{
+            parts: Array<string>;
+            maxGap?: number;
+        }>;
+        id: string;
+        revision: number;
+        parentName: string | null;
+        childCount: number;
+    }>;
+    continuation: string | null;
+};
+
 export type GetHealthData = {
     body?: never;
     path?: never;
@@ -1834,3 +1940,262 @@ export type GetMediaPlaybackResponses = {
 };
 
 export type GetMediaPlaybackResponse = GetMediaPlaybackResponses[keyof GetMediaPlaybackResponses];
+
+export type ListDictionaryData = {
+    body?: never;
+    path?: never;
+    query: {
+        q?: string;
+        page?: number | null;
+        limit?: number;
+        language: string;
+        rootOnly?: 'true' | 'false';
+        parentId?: string;
+    };
+    url: '/v1/dictionary';
+};
+
+export type ListDictionaryErrors = {
+    /**
+     * Invalid dictionary input
+     */
+    400: ErrorEnvelope;
+    /**
+     * Authentication required
+     */
+    401: ErrorEnvelope;
+    /**
+     * Learner not found
+     */
+    404: ErrorEnvelope;
+    /**
+     * Entry changed; reload before editing
+     */
+    409: ErrorEnvelope;
+};
+
+export type ListDictionaryError = ListDictionaryErrors[keyof ListDictionaryErrors];
+
+export type ListDictionaryResponses = {
+    /**
+     * Dictionary result
+     */
+    200: {
+        items: Array<DictionaryListItem>;
+        nextPage: number | null;
+    };
+};
+
+export type ListDictionaryResponse = ListDictionaryResponses[keyof ListDictionaryResponses];
+
+export type CreateDictionaryEntryData = {
+    body?: DictionaryInput;
+    path?: never;
+    query?: never;
+    url: '/v1/dictionary';
+};
+
+export type CreateDictionaryEntryErrors = {
+    /**
+     * Invalid dictionary input
+     */
+    400: ErrorEnvelope;
+    /**
+     * Authentication required
+     */
+    401: ErrorEnvelope;
+    /**
+     * Learner not found
+     */
+    404: ErrorEnvelope;
+    /**
+     * Entry changed; reload before editing
+     */
+    409: ErrorEnvelope;
+};
+
+export type CreateDictionaryEntryError = CreateDictionaryEntryErrors[keyof CreateDictionaryEntryErrors];
+
+export type CreateDictionaryEntryResponses = {
+    /**
+     * Dictionary result
+     */
+    201: DictionaryEntry;
+};
+
+export type CreateDictionaryEntryResponse = CreateDictionaryEntryResponses[keyof CreateDictionaryEntryResponses];
+
+export type DeleteDictionaryEntryData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/v1/dictionary/{id}';
+};
+
+export type DeleteDictionaryEntryErrors = {
+    /**
+     * Invalid dictionary input
+     */
+    400: ErrorEnvelope;
+    /**
+     * Authentication required
+     */
+    401: ErrorEnvelope;
+    /**
+     * Learner not found
+     */
+    404: ErrorEnvelope;
+    /**
+     * Entry changed; reload before editing
+     */
+    409: ErrorEnvelope;
+};
+
+export type DeleteDictionaryEntryError = DeleteDictionaryEntryErrors[keyof DeleteDictionaryEntryErrors];
+
+export type DeleteDictionaryEntryResponses = {
+    /**
+     * Dictionary result
+     */
+    200: {
+        deleted: boolean;
+    };
+};
+
+export type DeleteDictionaryEntryResponse = DeleteDictionaryEntryResponses[keyof DeleteDictionaryEntryResponses];
+
+export type UpdateDictionaryEntryData = {
+    body?: {
+        parentId?: string | null;
+        language: string;
+        name: string;
+        description: string;
+        forms: Array<{
+            parts: Array<string>;
+            maxGap?: number;
+        }>;
+        revision: number;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/v1/dictionary/{id}';
+};
+
+export type UpdateDictionaryEntryErrors = {
+    /**
+     * Invalid dictionary input
+     */
+    400: ErrorEnvelope;
+    /**
+     * Authentication required
+     */
+    401: ErrorEnvelope;
+    /**
+     * Learner not found
+     */
+    404: ErrorEnvelope;
+    /**
+     * Entry changed; reload before editing
+     */
+    409: ErrorEnvelope;
+};
+
+export type UpdateDictionaryEntryError = UpdateDictionaryEntryErrors[keyof UpdateDictionaryEntryErrors];
+
+export type UpdateDictionaryEntryResponses = {
+    /**
+     * Dictionary result
+     */
+    200: DictionaryEntry;
+};
+
+export type UpdateDictionaryEntryResponse = UpdateDictionaryEntryResponses[keyof UpdateDictionaryEntryResponses];
+
+export type MatchDictionaryTextData = {
+    body?: {
+        language: string;
+        text: string;
+        continuation?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/v1/dictionary/matches';
+};
+
+export type MatchDictionaryTextErrors = {
+    /**
+     * Invalid dictionary input
+     */
+    400: ErrorEnvelope;
+    /**
+     * Authentication required
+     */
+    401: ErrorEnvelope;
+    /**
+     * Learner not found
+     */
+    404: ErrorEnvelope;
+    /**
+     * Entry changed; reload before editing
+     */
+    409: ErrorEnvelope;
+};
+
+export type MatchDictionaryTextError = MatchDictionaryTextErrors[keyof MatchDictionaryTextErrors];
+
+export type MatchDictionaryTextResponses = {
+    /**
+     * Dictionary result
+     */
+    201: DictionaryLookup;
+};
+
+export type MatchDictionaryTextResponse = MatchDictionaryTextResponses[keyof MatchDictionaryTextResponses];
+
+export type PreviewDictionaryPatternData = {
+    body?: {
+        language: string;
+        text: string;
+        forms: Array<{
+            parts: Array<string>;
+            maxGap?: number;
+        }>;
+    };
+    path?: never;
+    query?: never;
+    url: '/v1/dictionary/preview';
+};
+
+export type PreviewDictionaryPatternErrors = {
+    /**
+     * Invalid dictionary input
+     */
+    400: ErrorEnvelope;
+    /**
+     * Authentication required
+     */
+    401: ErrorEnvelope;
+    /**
+     * Learner not found
+     */
+    404: ErrorEnvelope;
+    /**
+     * Entry changed; reload before editing
+     */
+    409: ErrorEnvelope;
+};
+
+export type PreviewDictionaryPatternError = PreviewDictionaryPatternErrors[keyof PreviewDictionaryPatternErrors];
+
+export type PreviewDictionaryPatternResponses = {
+    /**
+     * Dictionary result
+     */
+    201: DictionaryMatches;
+};
+
+export type PreviewDictionaryPatternResponse = PreviewDictionaryPatternResponses[keyof PreviewDictionaryPatternResponses];

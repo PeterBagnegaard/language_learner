@@ -1,4 +1,5 @@
 import {
+  type AnyPgColumn,
   boolean,
   check,
   index,
@@ -848,6 +849,43 @@ export const learningObservations = pgTable(
     index('learning_observations_learner_created_idx').on(
       table.learnerId,
       table.createdAt,
+    ),
+  ],
+);
+
+export const dictionaryEntries = pgTable(
+  'dictionary_entries',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    parentId: uuid('parent_id').references(
+      (): AnyPgColumn => dictionaryEntries.id,
+    ),
+    learnerId: uuid('learner_id')
+      .notNull()
+      .references(() => learners.id, { onDelete: 'cascade' }),
+    language: text('language').notNull(),
+    name: text('name').notNull(),
+    description: text('description').notNull().default(''),
+    forms: jsonb('forms')
+      .$type<Array<{ parts: string[]; maxGap: number }>>()
+      .notNull(),
+    revision: integer('revision').notNull().default(1),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index('dictionary_entries_parent_idx').on(table.parentId),
+    check(
+      'dictionary_entries_not_own_parent',
+      sql`${table.parentId} IS NULL OR ${table.parentId} <> ${table.id}`,
+    ),
+    index('dictionary_entries_learner_language_idx').on(
+      table.learnerId,
+      table.language,
     ),
   ],
 );

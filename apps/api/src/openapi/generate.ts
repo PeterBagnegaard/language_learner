@@ -700,6 +700,121 @@ registry.registerPath({
   },
 });
 
+const {
+  dictionaryInputSchema,
+  dictionaryEntrySchema,
+  dictionaryListItemSchema,
+  dictionaryListQuerySchema,
+  dictionaryLookupResultSchema,
+  dictionaryMatchInputSchema,
+  dictionaryMatchResultSchema,
+} = await import('@language-learner/backend');
+const { dictionaryUpdateSchema, dictionaryPreviewSchema } = await import(
+  '../dictionary/dictionary.controller.js'
+);
+const dictionaryEntry = registry.register(
+  'DictionaryEntry',
+  dictionaryEntrySchema,
+);
+const dictionaryListItem = registry.register(
+  'DictionaryListItem',
+  dictionaryListItemSchema,
+);
+const dictionaryInput = registry.register(
+  'DictionaryInput',
+  dictionaryInputSchema,
+);
+const dictionaryMatches = registry.register(
+  'DictionaryMatches',
+  dictionaryMatchResultSchema,
+);
+const dictionaryLookup = registry.register(
+  'DictionaryLookup',
+  dictionaryLookupResultSchema,
+);
+const dictionaryId = z.object({
+  id: z
+    .string()
+    .uuid()
+    .openapi({ param: { name: 'id', in: 'path' } }),
+});
+for (const route of [
+  {
+    method: 'get' as const,
+    path: '/v1/dictionary',
+    operationId: 'listDictionary',
+    response: z.object({
+      items: z.array(dictionaryListItem),
+      nextPage: z.number().int().nonnegative().nullable(),
+    }),
+    query: dictionaryListQuerySchema,
+    status: 200,
+  },
+  {
+    method: 'post' as const,
+    path: '/v1/dictionary',
+    operationId: 'createDictionaryEntry',
+    input: dictionaryInput,
+    response: dictionaryEntry,
+    status: 201,
+  },
+  {
+    method: 'put' as const,
+    path: '/v1/dictionary/{id}',
+    operationId: 'updateDictionaryEntry',
+    input: dictionaryUpdateSchema,
+    response: dictionaryEntry,
+    params: dictionaryId,
+    status: 200,
+  },
+  {
+    method: 'delete' as const,
+    path: '/v1/dictionary/{id}',
+    operationId: 'deleteDictionaryEntry',
+    response: z.object({ deleted: z.boolean() }),
+    params: dictionaryId,
+    status: 200,
+  },
+  {
+    method: 'post' as const,
+    path: '/v1/dictionary/matches',
+    operationId: 'matchDictionaryText',
+    input: dictionaryMatchInputSchema,
+    response: dictionaryLookup,
+    status: 201,
+  },
+  {
+    method: 'post' as const,
+    path: '/v1/dictionary/preview',
+    operationId: 'previewDictionaryPattern',
+    input: dictionaryPreviewSchema,
+    response: dictionaryMatches,
+    status: 201,
+  },
+])
+  registry.registerPath({
+    method: route.method,
+    path: route.path,
+    operationId: route.operationId,
+    summary: route.operationId,
+    security: secured,
+    request: {
+      ...(route.input ? { body: { content: json(route.input) } } : {}),
+      ...(route.params ? { params: route.params } : {}),
+      ...(route.query ? { query: route.query } : {}),
+    },
+    responses: {
+      [route.status]: {
+        description: 'Dictionary result',
+        content: json(route.response),
+      },
+      400: errorResponse('Invalid dictionary input'),
+      401: errorResponse('Authentication required'),
+      404: errorResponse('Learner not found'),
+      409: errorResponse('Entry changed; reload before editing'),
+    },
+  });
+
 const document = new OpenApiGeneratorV31(registry.definitions).generateDocument(
   {
     openapi: '3.1.0',

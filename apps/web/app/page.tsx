@@ -151,6 +151,7 @@ export default function Home() {
           {t('app.name')}
         </Link>
         <p>{t('app.practice', { language: targetLanguage })}</p>
+        <Link href="/dictionary">Your dictionary →</Link>
       </header>
 
       <section className="dashboard-hero">
