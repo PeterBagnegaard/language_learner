@@ -121,6 +121,11 @@ A task contains:
 - optional supporting asset such as an image.
 
 The learner sees a short description of what they are trying to accomplish.
+Task descriptions use the learner’s first-person perspective: “I”, “me”, and
+“my” refer to the learner; “you” and “tutor” refer to the AI. Task creation offers
+localized examples and persistent guidance for this convention. Explicit learner
+and tutor roles take precedence over ambiguous wording in older tasks. During
+spoken dialogue each participant naturally speaks in their own character.
 
 The product should avoid front-loading large amounts of teaching before the learner speaks.
 
@@ -134,7 +139,6 @@ The tutor may:
 - answer a short L1 question;
 - give a short vocabulary or grammar hint;
 - mark task criteria as completed;
-- record vocabulary the learner explicitly asks to save;
 - signal that the interaction has naturally reached completion.
 
 The realtime tutor should not analyze or catalogue linguistic errors. Error
@@ -310,35 +314,12 @@ Task success must not depend on perfect language.
 
 ## 8. Realtime Structured Events
 
-The realtime system should support structured events equivalent to the following logical operations.
+The realtime tutor has exactly two tools: `mark_task_criterion_complete` and
+`complete_task`. Hints remain conversational; vocabulary is saved through the
+personal dictionary UI after the conversation. Historical hint, vocabulary, and
+language-switch events remain readable but are no longer produced by tutor tools.
 
-The exact API/tool names may differ in implementation.
-
-### 8.1 `record_hint(...)`
-
-Records that the learner received assistance.
-
-Example:
-
-```json
-{
-  "event": "hint_used",
-  "turn_id": "turn_018",
-  "hint_type": "lexical",
-  "requested_by": "learner",
-  "source_language": "en",
-  "source_expression": "cinema",
-  "target_language": "de",
-  "target_expression": "Kino",
-  "timestamp_ms": 45230
-}
-```
-
-Hints must not automatically become review items.
-
-They are evidence for later evaluation.
-
-### 8.2 `mark_task_criterion_complete(...)`
+### 8.1 `mark_task_criterion_complete(...)`
 
 Records evidence that a task requirement has been met.
 
@@ -353,27 +334,7 @@ Example:
 }
 ```
 
-### 8.3 `save_user_vocabulary(...)`
-
-Represents an explicit learner request to remember a word or expression.
-
-Example:
-
-```json
-{
-  "event": "user_saved_vocabulary",
-  "turn_id": "turn_023",
-  "expression": "Bestellung",
-  "language": "de",
-  "context": "Ihre Bestellung, bitte.",
-  "reason": "explicit_user_save"
-}
-```
-
-Vocabulary gaps not explicitly saved by the learner should be discovered by the
-post-session evaluator instead.
-
-### 8.4 `complete_task(...)`
+### 8.2 `complete_task(...)`
 
 Signals that the conversational interaction appears to have reached its natural end.
 

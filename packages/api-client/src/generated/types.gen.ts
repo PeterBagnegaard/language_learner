@@ -426,7 +426,7 @@ export type MediaPlayback = {
 export type RealtimeToolCallInput = {
     clientEventId: string;
     providerCallId: string;
-    name: 'record_hint' | 'mark_task_criterion_complete' | 'save_user_vocabulary' | 'complete_task' | 'record_language_switch';
+    name: 'mark_task_criterion_complete' | 'complete_task';
     arguments?: unknown;
 };
 

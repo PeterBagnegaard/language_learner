@@ -13,7 +13,6 @@ import {
   type DictionaryInput,
   type DictionaryMatches,
 } from '@language-learner/api-client';
-import Link from 'next/link';
 import {
   createContext,
   useCallback,
@@ -1120,7 +1119,6 @@ export function DictionaryManager({ language }: { language: string }) {
   }
   return (
     <main className="dictionary-shell">
-      <Link href="/">← Back to overview</Link>
       <h1 className="dictionary-title">
         <span className="dictionary-title-mark" aria-hidden="true">
           Aa<span>✦</span>

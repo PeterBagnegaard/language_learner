@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { LearnerLanguageProvider } from './i18n/learner-language-provider';
+import { SiteNavigation } from './site-navigation';
 import './styles.css';
 
 export const metadata: Metadata = {
@@ -15,7 +16,10 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body>
-        <LearnerLanguageProvider>{children}</LearnerLanguageProvider>
+        <LearnerLanguageProvider>
+          <SiteNavigation />
+          {children}
+        </LearnerLanguageProvider>
       </body>
     </html>
   );

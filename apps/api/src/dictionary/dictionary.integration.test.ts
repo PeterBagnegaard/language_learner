@@ -195,6 +195,30 @@ run('dictionary HTTP and persistence', () => {
       })
     ).json();
     expect(child.parentId).toBe(root.id);
+    const childrenUrl = `/v1/dictionary?language=de&parentId=${root.id}`;
+    const children = await server.inject(childrenUrl);
+    expect(children.statusCode).toBe(200);
+    expect(
+      children.json().items.map((item: { id: string }) => item.id),
+    ).toEqual([child.id]);
+    expect(
+      (
+        await server.inject(`/v1/dictionary?language=es&parentId=${root.id}`)
+      ).json().items,
+    ).toEqual([]);
+    expect(
+      (await server.inject('/v1/dictionary?language=de&parentId=invalid'))
+        .statusCode,
+    ).toBe(400);
+    const search = await server.inject('/v1/dictionary?language=de&q=habe');
+    expect(search.statusCode).toBe(200);
+    expect(
+      search.json().items.some((item: { id: string }) => item.id === child.id),
+    ).toBe(true);
+    subject = `${owner}-other`;
+    expect((await server.inject(childrenUrl)).json().items).toEqual([]);
+    subject = owner;
+
     expect((await create({ ...input, parentId: child.id })).statusCode).toBe(
       400,
     );

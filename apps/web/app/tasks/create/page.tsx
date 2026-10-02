@@ -1,7 +1,6 @@
 'use client';
 
 import { createClient, createTask } from '@language-learner/api-client';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useLearnerLanguage } from '../../i18n/learner-language-provider';
@@ -96,9 +95,6 @@ export default function CreateTaskPage() {
 
   return (
     <main className="task-create-shell">
-      <Link className="back-link" href="/">
-        {t('common.backHome')}
-      </Link>
       <section className="task-create-heading">
         <div>
           <p className="eyebrow">{t('create.eyebrow')}</p>
@@ -119,6 +115,9 @@ export default function CreateTaskPage() {
       >
         <section className="dashboard-panel task-create-details">
           <h2>{t('create.details')}</h2>
+          <p id="task-perspective-help" className="muted">
+            {t('create.perspectiveHelp')}
+          </p>
           <FormField label={t('create.taskTitle')}>
             <input
               maxLength={120}
@@ -135,6 +134,7 @@ export default function CreateTaskPage() {
               minLength={10}
               onChange={(event) => setScenario(event.target.value)}
               placeholder={t('create.scenarioPlaceholder')}
+              aria-describedby="task-perspective-help"
               required
               rows={4}
               value={scenario}

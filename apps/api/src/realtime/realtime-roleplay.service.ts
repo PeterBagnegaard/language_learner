@@ -76,6 +76,7 @@ export class RealtimeRoleplayService {
           name: input.name,
           arguments: input.arguments,
           latestLearnerTurn: latestLearnerTurn ?? null,
+          criteria: session.snapshot.task.criteria,
           createdAt: new Date(),
         });
         const result = session.ingestEvent(event);

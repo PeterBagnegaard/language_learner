@@ -236,11 +236,8 @@ export default function Home() {
           clientEventId: crypto.randomUUID(),
           providerCallId: action.call.callId,
           name: action.call.name as
-            | 'record_hint'
             | 'mark_task_criterion_complete'
-            | 'save_user_vocabulary'
-            | 'complete_task'
-            | 'record_language_switch',
+            | 'complete_task',
           arguments: argumentsValue,
         },
       });

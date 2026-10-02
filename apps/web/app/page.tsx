@@ -2,16 +2,13 @@
 
 import {
   createClient,
-  listSessions,
   listTasks,
-  type Sessions,
   type Task,
 } from '@language-learner/api-client';
 import Link from 'next/link';
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useLearnerLanguage } from './i18n/learner-language-provider';
 import {
-  supportedLanguages,
   type MessageKey,
   type SupportedLanguage,
   type Translate,
@@ -20,7 +17,7 @@ import {
 const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
 const platformClient = createClient({ baseUrl: apiUrl });
 
-type DashboardData = { tasks: Task[]; sessions: Sessions['items'] };
+type DashboardData = { tasks: Task[] };
 
 export default function Home() {
   const {
@@ -29,50 +26,27 @@ export default function Home() {
     error: learnerError,
     language,
     t,
-    setLanguages,
   } = useLearnerLanguage();
   const [data, setData] = useState<DashboardData | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [primaryDraft, setPrimaryDraft] = useState('en');
-  const [targetDraft, setTargetDraft] = useState('de');
-  const [savingLanguages, setSavingLanguages] = useState(false);
-  const [languageMessage, setLanguageMessage] = useState<string | null>(null);
   const [selectedTaskId, setSelectedTaskId] = useState('');
 
   useEffect(() => {
-    if (!learner) return;
-    setPrimaryDraft(learner.primaryLanguage);
-    setTargetDraft(learner.targetLanguage);
-  }, [learner]);
-
-  useEffect(() => {
     let cancelled = false;
-    void Promise.all([
-      listTasks({ client: platformClient }),
-      listSessions({ client: platformClient }),
-    ]).then(([tasks, sessions]) => {
+    void listTasks({ client: platformClient }).then((tasks) => {
       if (cancelled) return;
-      const requestError = tasks.error ?? sessions.error;
-      if (requestError) {
-        setError(requestError.error.message);
-      } else if (!tasks.data || !sessions.data) {
+      if (tasks.error) {
+        setError(tasks.error.error.message);
+      } else if (!tasks.data) {
         setError(t('dashboard.incompleteData'));
       } else {
-        setData({ tasks: tasks.data.items, sessions: sessions.data.items });
+        setData({ tasks: tasks.data.items });
       }
     });
     return () => {
       cancelled = true;
     };
   }, [t]);
-
-  const completedSessions = useMemo(
-    () =>
-      (data?.sessions ?? []).filter(({ taskOutcome }) =>
-        ['completed', 'partially_completed'].includes(taskOutcome ?? ''),
-      ),
-    [data],
-  );
 
   const availableTasks = useMemo(
     () =>
@@ -91,26 +65,6 @@ export default function Home() {
         : (availableTasks[0]?.id ?? ''),
     );
   }, [availableTasks]);
-
-  async function saveLanguagePair(event: FormEvent) {
-    event.preventDefault();
-    setLanguageMessage(null);
-    if (primaryDraft === targetDraft) {
-      setLanguageMessage(t('dashboard.sameLanguage'));
-      return;
-    }
-    setSavingLanguages(true);
-    try {
-      await setLanguages(primaryDraft, targetDraft);
-      setLanguageMessage(t('common.saved'));
-    } catch (cause) {
-      setLanguageMessage(
-        cause instanceof Error ? cause.message : t('review.couldNotUpdate'),
-      );
-    } finally {
-      setSavingLanguages(false);
-    }
-  }
 
   const pageError = learnerError ?? error;
   if (pageError) {
@@ -145,15 +99,6 @@ export default function Home() {
 
   return (
     <main className="dashboard-shell">
-      <header className="dashboard-header">
-        <Link className="brand" href="/" aria-label={t('app.name')}>
-          <span aria-hidden="true">L</span>
-          {t('app.name')}
-        </Link>
-        <p>{t('app.practice', { language: targetLanguage })}</p>
-        <Link href="/dictionary">Your dictionary →</Link>
-      </header>
-
       <section className="dashboard-hero">
         <div>
           <p className="eyebrow">{t('dashboard.overview')}</p>
@@ -203,36 +148,6 @@ export default function Home() {
             </Link>
           </div>
         </div>
-        <form
-          className="language-route"
-          aria-label={t('dashboard.languageSettings')}
-          onSubmit={saveLanguagePair}
-        >
-          <LanguageSelect
-            label={t('dashboard.comfortableWith')}
-            value={primaryDraft}
-            onChange={setPrimaryDraft}
-            locale={language}
-          />
-          <span className="language-arrow" aria-hidden="true">
-            →
-          </span>
-          <LanguageSelect
-            label={t('dashboard.learning')}
-            value={targetDraft}
-            onChange={setTargetDraft}
-            locale={language}
-            emphasis
-          />
-          <div className="language-save-row">
-            <button type="submit" disabled={savingLanguages}>
-              {savingLanguages ? t('common.saving') : t('common.save')}
-            </button>
-            {languageMessage ? (
-              <span role="status">{languageMessage}</span>
-            ) : null}
-          </div>
-        </form>
       </section>
 
       <section
@@ -309,103 +224,7 @@ export default function Home() {
           )}
         </article>
       </section>
-
-      <section className="dashboard-panel task-history-panel">
-        <div className="panel-heading">
-          <div>
-            <p className="eyebrow">{t('dashboard.completedTasks')}</p>
-            <h2>{t('dashboard.history')}</h2>
-          </div>
-          <span className="task-count">
-            {t(
-              completedSessions.length === 1
-                ? 'dashboard.taskCountOne'
-                : 'dashboard.taskCountMany',
-              { count: completedSessions.length },
-            )}
-          </span>
-        </div>
-        {completedSessions.length === 0 ? (
-          <div className="empty-history">
-            <span aria-hidden="true">◌</span>
-            <div>
-              <h3>{t('dashboard.emptyHistoryTitle')}</h3>
-              <p>{t('dashboard.emptyHistoryDescription')}</p>
-            </div>
-          </div>
-        ) : (
-          <ol className="task-history-list">
-            {completedSessions.slice(0, 8).map((session) => (
-              <li key={session.id}>
-                <span className="history-icon" aria-hidden="true">
-                  ✓
-                </span>
-                <div className="history-title">
-                  <strong>{session.taskTitle}</strong>
-                  <span>
-                    {formatSessionDate(
-                      session.endedAt ?? session.createdAt,
-                      language,
-                    )}
-                  </span>
-                </div>
-                <StatusPill
-                  status={session.status}
-                  outcome={session.taskOutcome}
-                  t={t}
-                />
-                {['review_ready', 'completed'].includes(session.status) ? (
-                  <Link href={`/sessions/${session.id}/review`}>
-                    {t('dashboard.openReview')}{' '}
-                    <span aria-hidden="true">→</span>
-                  </Link>
-                ) : (
-                  <span className="history-preparing">
-                    <span className="spinner small" aria-hidden="true" />
-                    {t('dashboard.preparingReview')}
-                  </span>
-                )}
-              </li>
-            ))}
-          </ol>
-        )}
-      </section>
     </main>
-  );
-}
-
-function LanguageSelect({
-  label,
-  value,
-  onChange,
-  locale,
-  emphasis = false,
-}: {
-  label: string;
-  value: string;
-  onChange(value: string): void;
-  locale: SupportedLanguage;
-  emphasis?: boolean;
-}) {
-  return (
-    <label className={`language-badge${emphasis ? ' emphasis' : ''}`}>
-      <span className="language-code">
-        {value.split('-')[0]?.toUpperCase()}
-      </span>
-      <span>
-        <small>{label}</small>
-        <select
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
-        >
-          {supportedLanguages.map((code) => (
-            <option value={code} key={code}>
-              {languageName(code, locale)}
-            </option>
-          ))}
-        </select>
-      </span>
-    </label>
   );
 }
 
@@ -429,32 +248,6 @@ function GoalItem({
   );
 }
 
-function StatusPill({
-  status,
-  outcome,
-  t,
-}: {
-  status: Sessions['items'][number]['status'];
-  outcome: Sessions['items'][number]['taskOutcome'];
-  t: Translate;
-}) {
-  const preparing = ['awaiting_evaluation', 'evaluating'].includes(status);
-  const key: MessageKey = preparing
-    ? 'status.reviewPending'
-    : outcome === 'partially_completed'
-      ? 'status.partlyCompleted'
-      : outcome === 'abandoned'
-        ? 'status.endedEarly'
-        : outcome === 'timed_out'
-          ? 'status.timedOut'
-          : 'status.completed';
-  return (
-    <span className={`status-pill${preparing ? ' pending' : ''}`}>
-      {t(key)}
-    </span>
-  );
-}
-
 function languageName(code: string, locale: SupportedLanguage): string {
   try {
     return (
@@ -467,14 +260,6 @@ function languageName(code: string, locale: SupportedLanguage): string {
 
 function levelLabel(level: string, t: Translate): string {
   return t(`level.${level}` as MessageKey);
-}
-
-function formatSessionDate(value: string, locale: SupportedLanguage): string {
-  return new Intl.DateTimeFormat(locale, {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  }).format(new Date(value));
 }
 
 function PlayIcon() {

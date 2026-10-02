@@ -50,6 +50,7 @@ export const dictionaryListQuerySchema = z.strictObject({
   limit: z.coerce.number().int().min(1).max(100).default(50),
   language: dictionaryLanguageSchema,
   rootOnly: z.enum(['true', 'false']).default('false'),
+  parentId: z.string().uuid().optional(),
 });
 export type DictionaryListQuery = z.infer<typeof dictionaryListQuerySchema>;
 export const dictionaryListItemSchema = dictionaryEntrySchema.extend({

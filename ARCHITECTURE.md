@@ -468,6 +468,16 @@ Secrets or long-lived provider credentials must not be exposed to clients.
 
 ## 8. Realtime Tool/Event Contracts
 
+Only `mark_task_criterion_complete` and `complete_task` are exposed to the realtime
+tutor or accepted by the realtime tool endpoint. Historical hint, vocabulary and
+language-switch event schemas/storage remain compatible for readback. Removing
+these tools does not delete existing evidence.
+
+The shared prompt builder defines task text as the learner’s first-person
+perspective, groups role/scenario/objective fields in learner/tutor JSON task data, and makes explicit
+roles authoritative over ambiguous legacy wording. Clients display localized
+examples; they do not rewrite arbitrary user text or decide role semantics.
+
 Tool calls from the model should be treated as requests to create structured application events.
 
 The backend must validate:
@@ -480,24 +490,7 @@ The backend must validate:
 - field size limits;
 - session state.
 
-### 8.1 Hint event
-
-Logical contract:
-
-```text
-record_hint(
-  turn_id?,
-  hint_type,
-  requested_by,
-  source_language?,
-  source_expression?,
-  target_language?,
-  target_expression?,
-  timestamp_ms?
-)
-```
-
-### 8.2 Task criterion event
+### 8.1 Task criterion event
 
 ```text
 mark_task_criterion_complete(
@@ -509,21 +502,7 @@ mark_task_criterion_complete(
 
 The backend should make this operation idempotent for the same criterion/session.
 
-### 8.3 Explicit vocabulary save
-
-```text
-save_user_vocabulary(
-  turn_id?,
-  expression,
-  language,
-  context?,
-  reason
-)
-```
-
-This represents explicit learner intent.
-
-### 8.4 Task completion request
+### 8.2 Task completion request
 
 ```text
 complete_task(
