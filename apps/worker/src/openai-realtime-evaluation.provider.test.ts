@@ -96,7 +96,57 @@ describe('realtime evaluation response protocol', () => {
         status_details: { reason: 'max_output_tokens' },
       },
     });
-    await expect(pending).rejects.toThrow('status incomplete');
+    await expect(pending).rejects.toMatchObject({
+      status: 'incomplete',
+      providerResponse: {
+        id: 'response-a',
+        status: 'incomplete',
+        status_details: { reason: 'max_output_tokens' },
+      },
+    });
+  });
+
+  it('retains the exact extra message alongside a tool call', async () => {
+    const socket = new FakeSocket();
+    const connection = new RealtimeConnection(
+      socket as unknown as ConstructorParameters<typeof RealtimeConnection>[0],
+      1000,
+    );
+    const pending = connection.requestResponse([], 'required');
+    const tool = {
+      type: 'function_call',
+      call_id: 'c',
+      name: 'submit_inspection',
+      arguments: '{"errors":[]}',
+    };
+    const response = {
+      id: 'response-a',
+      status: 'completed',
+      status_details: null,
+      output: [
+        {
+          type: 'message',
+          role: 'assistant',
+          content: [{ type: 'output_text', text: 'I cannot hear the audio.' }],
+        },
+        tool,
+      ],
+    };
+    socket.providerEvent({
+      type: 'response.created',
+      response: { id: 'response-a' },
+    });
+    socket.providerEvent({
+      type: 'response.output_item.done',
+      response_id: 'response-a',
+      item: tool,
+    });
+    socket.providerEvent({ type: 'response.done', response });
+    await expect(pending).resolves.toMatchObject({
+      providerResponse: response,
+      unexpectedOutput: true,
+      calls: [{ name: 'submit_inspection' }],
+    });
   });
 
   it('records non-message output types without mislabelling them as prose', async () => {

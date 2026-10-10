@@ -1,5 +1,6 @@
 import {
   evaluationRunStatuses,
+  simpleFindingSchema,
   observationTypes,
   proposalDispositions,
   uncertaintyReasons,
@@ -94,6 +95,7 @@ export const evaluationRunResponseSchema = z.strictObject({
   transcript: z.array(evaluationTranscriptSegmentResponseSchema),
   proposals: z.array(evaluationProposalResponseSchema),
   observations: z.array(learningObservationResponseSchema),
+  simpleFindings: z.array(simpleFindingSchema).default([]),
   stageTraces: z.array(
     z.strictObject({
       stage: z.enum(evaluationStageKeys),
@@ -143,7 +145,12 @@ export const evaluationRerunResponseSchema = z.strictObject({
 
 export const evaluationRerunInputSchema = z.strictObject({
   strategyKey: z
-    .enum(['transcript_first_v1', 'realtime_audio_v1', 'hybrid_audio_text_v1'])
+    .enum([
+      'transcript_first_v1',
+      'realtime_audio_v1',
+      'hybrid_audio_text_v1',
+      'simple_audio_text_v1',
+    ])
     .default('transcript_first_v1'),
   policyKey: z.enum(evaluationPolicyKeys).default('balanced_v1'),
   promptOverlay: z.string().trim().max(8_000).nullable().default(null),

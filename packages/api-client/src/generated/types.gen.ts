@@ -739,6 +739,27 @@ export type SessionEvaluation = {
             recommendedForReview: boolean;
             priorityRank: number | null;
         }>;
+        simpleFindings?: Array<{
+            candidateIds: Array<string>;
+            status: 'supported' | 'uncertain' | 'not_an_error';
+            evidence: string;
+            description: string;
+            reason: string;
+            id: string;
+            windowId: string;
+            turnIds: Array<string>;
+            startMs: number;
+            endMs: number;
+            audioReferenceId: string;
+            candidates: Array<{
+                evidence: string;
+                description: string;
+                uncertainty?: string | null;
+                suggested_correction?: string;
+                id: string;
+                source: 'transcript' | 'audio';
+            }>;
+        }>;
         stageTraces: Array<{
             stage: 'transcription' | 'evidence_preparation' | 'audio_discovery' | 'text_discovery' | 'candidate_merge' | 'linguistic_adjudication' | 'proposal_generation' | 'audio_verification' | 'adjudication' | 'recommendation_selection';
             status: 'completed' | 'failed' | 'skipped';
@@ -768,7 +789,7 @@ export type EvaluationRerun = {
 };
 
 export type EvaluationRerunInput = {
-    strategyKey?: 'transcript_first_v1' | 'realtime_audio_v1' | 'hybrid_audio_text_v1';
+    strategyKey?: 'transcript_first_v1' | 'realtime_audio_v1' | 'hybrid_audio_text_v1' | 'simple_audio_text_v1';
     policyKey?: 'balanced_v1' | 'communication_first_v1';
     promptOverlay?: string | null;
     transcriptOverride?: {
@@ -1911,7 +1932,9 @@ export type GetMediaPlaybackData = {
         sessionId: string;
         mediaId: string;
     };
-    query?: never;
+    query?: {
+        variant?: 'auto' | 'original';
+    };
     url: '/v1/sessions/{sessionId}/media/{mediaId}/playback';
 };
 

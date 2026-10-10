@@ -4,9 +4,44 @@ import {
   evaluationHumanReviewInputSchema,
   evaluationRerunInputSchema,
   evaluationTutorInputSchema,
+  evaluationRunResponseSchema,
 } from './evaluation.contracts.js';
 
 describe('evaluation workbench contracts', () => {
+  it('keeps uncertain simple findings in the public response without classification or correction fields', () => {
+    const finding = {
+      id: '70000000-0000-4000-8000-000000000001',
+      windowId: 'window',
+      turnIds: ['71000000-0000-4000-8000-000000000001'],
+      startMs: 10,
+      endMs: 20,
+      audioReferenceId: '72000000-0000-4000-8000-000000000001',
+      status: 'uncertain',
+      evidence: 'Ein große',
+      description: 'Possible agreement error',
+      reason: 'Audio and transcript disagree',
+      candidateIds: ['audio-1'],
+      candidates: [
+        {
+          id: 'audio-1',
+          source: 'audio',
+          evidence: 'Ein große',
+          description: 'Possible agreement error',
+          uncertainty: 'Ending unclear',
+        },
+      ],
+    };
+    expect(
+      evaluationRunResponseSchema.shape.simpleFindings.parse([finding]),
+    ).toEqual([finding]);
+    expect(
+      evaluationRerunInputSchema.parse({
+        strategyKey: 'simple_audio_text_v1',
+        replaySourceVersion: 20,
+      }).strategyKey,
+    ).toBe('simple_audio_text_v1');
+  });
+
   it('accepts a bounded communication-first experiment overlay', () => {
     expect(
       evaluationRerunInputSchema.parse({

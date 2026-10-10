@@ -14,6 +14,7 @@ import {
 } from '@language-learner/api-client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { EvaluationWorkbench } from './evaluation-workbench';
+import { TranscriptionAudio } from './transcription-audio';
 
 const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
 const platformClient = createClient({ baseUrl: apiUrl });
@@ -42,6 +43,7 @@ export default function EvaluationInspector() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [playbackError, setPlaybackError] = useState<string | null>(null);
+  const transcriptionAudioRef = useRef<HTMLAudioElement | null>(null);
   const audioRefs = useRef(new Map<string, HTMLAudioElement>());
   const animationRef = useRef<number | null>(null);
   const playOriginRef = useRef({ timelineMs: 0, wallMs: 0 });
@@ -150,35 +152,42 @@ export default function EvaluationInspector() {
     [durationMs, playing, syncTracks],
   );
 
-  const play = useCallback(() => {
-    setPlaybackError(null);
-    const start = currentMs >= durationMs ? 0 : currentMs;
-    playOriginRef.current = {
-      timelineMs: start,
-      wallMs: performance.now(),
-    };
-    setCurrentMs(start);
-    setPlaying(true);
-    syncTracks(start, true, true);
+  const play = useCallback(
+    (requestedStart?: number, requestedEnd?: number) => {
+      setPlaybackError(null);
+      transcriptionAudioRef.current?.pause();
+      if (animationRef.current !== null)
+        cancelAnimationFrame(animationRef.current);
+      const start = requestedStart ?? (currentMs >= durationMs ? 0 : currentMs);
+      const end = Math.min(requestedEnd ?? durationMs, durationMs);
+      playOriginRef.current = {
+        timelineMs: start,
+        wallMs: performance.now(),
+      };
+      setCurrentMs(start);
+      setPlaying(true);
+      syncTracks(start, true, true);
 
-    const frame = () => {
-      const next =
-        playbackClockMs() ??
-        playOriginRef.current.timelineMs +
-          (performance.now() - playOriginRef.current.wallMs);
-      if (next >= durationMs) {
-        setCurrentMs(durationMs);
-        setPlaying(false);
-        syncTracks(durationMs, false);
-        animationRef.current = null;
-        return;
-      }
-      setCurrentMs(next);
-      syncTracks(next, true);
+      const frame = () => {
+        const next =
+          playbackClockMs() ??
+          playOriginRef.current.timelineMs +
+            (performance.now() - playOriginRef.current.wallMs);
+        if (next >= end) {
+          setCurrentMs(end);
+          setPlaying(false);
+          syncTracks(end, false);
+          animationRef.current = null;
+          return;
+        }
+        setCurrentMs(next);
+        syncTracks(next, true);
+        animationRef.current = requestAnimationFrame(frame);
+      };
       animationRef.current = requestAnimationFrame(frame);
-    };
-    animationRef.current = requestAnimationFrame(frame);
-  }, [currentMs, durationMs, playbackClockMs, syncTracks]);
+    },
+    [currentMs, durationMs, playbackClockMs, syncTracks],
+  );
 
   useEffect(
     () => () => {
@@ -191,10 +200,11 @@ export default function EvaluationInspector() {
   );
 
   const load = useCallback(
-    async (requestedSessionId?: string) => {
+    async (requestedSessionId?: string, requestedVersion?: number) => {
       const id = (requestedSessionId ?? sessionId).trim();
       if (!id) return;
       pause();
+      transcriptionAudioRef.current?.pause();
       setLoading(true);
       setError(null);
       setPlaybackError(null);
@@ -205,6 +215,9 @@ export default function EvaluationInspector() {
             getSessionEvaluation({
               client: platformClient,
               path: { sessionId: id },
+              ...(requestedVersion
+                ? { query: { version: requestedVersion } }
+                : {}),
             }),
             listSessionMedia({
               client: platformClient,
@@ -243,7 +256,6 @@ export default function EvaluationInspector() {
           ),
         );
         setCurrentMs(0);
-        window.history.replaceState(null, '', `?sessionId=${id}`);
       } catch (caught) {
         setError(
           caught instanceof Error ? caught.message : 'Could not load session',
@@ -261,13 +273,25 @@ export default function EvaluationInspector() {
   useEffect(() => {
     if (queryLoadedRef.current) return;
     queryLoadedRef.current = true;
-    const fromQuery = new URLSearchParams(window.location.search).get(
-      'sessionId',
-    );
+    const query = new URLSearchParams(window.location.search);
+    const fromQuery = query.get('sessionId');
+    const version = Number(query.get('version'));
     if (!fromQuery) return;
     setSessionId(fromQuery);
-    void load(fromQuery);
+    void load(
+      fromQuery,
+      Number.isSafeInteger(version) && version > 0 ? version : undefined,
+    );
   }, [load]);
+
+  useEffect(() => {
+    if (!session || !evaluation) return;
+    const query = new URLSearchParams({ sessionId: session.id });
+    if (evaluation.evaluation) {
+      query.set('version', String(evaluation.evaluation.version));
+    }
+    window.history.replaceState(null, '', `?${query}`);
+  }, [session, evaluation]);
 
   useEffect(() => {
     if (!session) return;
@@ -277,12 +301,19 @@ export default function EvaluationInspector() {
       void getSessionEvaluation({
         client: platformClient,
         path: { sessionId: session.id },
+        ...(evaluation?.evaluation
+          ? { query: { version: evaluation.evaluation.version } }
+          : {}),
       }).then((result) => {
         if (result.data) setEvaluation(result.data);
       });
     }, 2_000);
     return () => window.clearInterval(interval);
-  }, [evaluation?.evaluation?.status, session]);
+  }, [
+    evaluation?.evaluation?.status,
+    evaluation?.evaluation?.version,
+    session,
+  ]);
 
   const proposals = useMemo(
     () =>
@@ -296,6 +327,10 @@ export default function EvaluationInspector() {
             (left.span?.startMs ?? 0) - (right.span?.startMs ?? 0),
         ),
     [evaluation, showDiagnostics],
+  );
+
+  const simpleFindings = (evaluation?.evaluation?.simpleFindings ?? []).filter(
+    (finding) => showDiagnostics || finding.status !== 'not_an_error',
   );
 
   return (
@@ -367,6 +402,21 @@ export default function EvaluationInspector() {
             </div>
           </section>
 
+          <TranscriptionAudio
+            key={session.id}
+            sessionId={session.id}
+            client={platformClient}
+            windowTranscription={isWindowTranscription(
+              evaluation?.evaluation?.providerMetadata,
+            )}
+            track={transcriptionSource(
+              tracks,
+              evaluation?.evaluation?.providerMetadata,
+            )}
+            playerRef={transcriptionAudioRef}
+            onPlay={pause}
+          />
+
           <section className="card playback-card">
             <div className="playback-heading">
               <div>
@@ -376,7 +426,7 @@ export default function EvaluationInspector() {
                 </h2>
               </div>
               <button
-                onClick={playing ? pause : play}
+                onClick={playing ? pause : () => play()}
                 disabled={tracks.length === 0}
               >
                 {playing ? 'Pause' : 'Play conversation'}
@@ -392,6 +442,15 @@ export default function EvaluationInspector() {
                 onChange={(event) => seek(Number(event.target.value))}
               />
               <div className="timeline-markers" aria-label="Evaluation markers">
+                {simpleFindings.map((finding) => (
+                  <button
+                    className={`timeline-marker ${finding.status === 'supported' ? 'accepted' : finding.status === 'uncertain' ? 'uncertain' : 'rejected'}`}
+                    key={finding.id}
+                    style={{ left: `${(finding.startMs / durationMs) * 100}%` }}
+                    title={`${finding.status}: ${finding.description}`}
+                    onClick={() => seek(finding.startMs)}
+                  />
+                ))}
                 {proposals.map(({ proposal, span }) =>
                   span ? (
                     <button
@@ -459,125 +518,166 @@ export default function EvaluationInspector() {
             )}
           </section>
 
-          <section className="inspector-columns">
-            <section className="card transcript-panel">
-              <p className="eyebrow">Timestamped transcript</p>
-              <h2>Conversation</h2>
-              <ol>
-                {[...session.turns]
-                  .sort((left, right) => left.startedAtMs - right.startedAtMs)
-                  .map((turn) => {
-                    const evaluated = evaluation?.evaluation?.transcript.find(
-                      ({ turnId }) => turnId === turn.id,
-                    );
-                    const active =
-                      currentMs >= turn.startedAtMs &&
-                      currentMs <= turn.endedAtMs;
-                    return (
-                      <li className={active ? 'active-turn' : ''} key={turn.id}>
-                        <button onClick={() => seek(turn.startedAtMs)}>
-                          {formatTime(turn.startedAtMs)}
-                        </button>
-                        <div>
-                          <strong>{turn.speaker}</strong>
-                          <p>{turn.liveTranscript}</p>
-                          {evaluated &&
-                          evaluated.text !== turn.liveTranscript ? (
-                            <small>
-                              Evaluation transcript: {evaluated.text}
-                            </small>
-                          ) : null}
-                        </div>
-                      </li>
-                    );
-                  })}
-              </ol>
-            </section>
+          <details
+            className="card"
+            open={
+              evaluation?.evaluation?.strategyKey !== 'simple_audio_text_v1'
+            }
+          >
+            <summary>Full conversation and findings</summary>
+            <section className="inspector-columns">
+              <section className="card transcript-panel">
+                <p className="eyebrow">Timestamped transcript</p>
+                <h2>Conversation</h2>
+                <ol>
+                  {[...session.turns]
+                    .sort((left, right) => left.startedAtMs - right.startedAtMs)
+                    .map((turn) => {
+                      const evaluated = evaluation?.evaluation?.transcript.find(
+                        ({ turnId }) => turnId === turn.id,
+                      );
+                      const active =
+                        currentMs >= turn.startedAtMs &&
+                        currentMs <= turn.endedAtMs;
+                      return (
+                        <li
+                          className={active ? 'active-turn' : ''}
+                          key={turn.id}
+                        >
+                          <button onClick={() => seek(turn.startedAtMs)}>
+                            {formatTime(turn.startedAtMs)}
+                          </button>
+                          <div>
+                            <strong>{turn.speaker}</strong>
+                            <p>{turn.liveTranscript}</p>
+                            {evaluated &&
+                            evaluated.text !== turn.liveTranscript ? (
+                              <small>
+                                Evaluation transcript: {evaluated.text}
+                              </small>
+                            ) : null}
+                          </div>
+                        </li>
+                      );
+                    })}
+                </ol>
+              </section>
 
-            <section className="card proposal-panel">
-              <div className="proposal-heading">
-                <div>
-                  <p className="eyebrow">Structured evidence</p>
-                  <h2>Utterance findings</h2>
-                </div>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={showDiagnostics}
-                    onChange={(event) =>
-                      setShowDiagnostics(event.target.checked)
-                    }
-                  />
-                  Diagnostics
-                </label>
-              </div>
-              {proposals.length === 0 ? <p>No findings to show.</p> : null}
-              <ol>
-                {proposals.map(({ proposal, span }) => (
-                  <li
-                    className={`proposal ${proposal.disposition}`}
-                    key={proposal.id}
-                  >
-                    <button
-                      className="proposal-time"
-                      onClick={() =>
-                        seek(Math.max(0, (span?.startMs ?? 0) - 750))
+              <section className="card proposal-panel">
+                <div className="proposal-heading">
+                  <div>
+                    <p className="eyebrow">Structured evidence</p>
+                    <h2>Utterance findings</h2>
+                  </div>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={showDiagnostics}
+                      onChange={(event) =>
+                        setShowDiagnostics(event.target.checked)
                       }
+                    />
+                    Diagnostics
+                  </label>
+                </div>
+                {proposals.length === 0 && simpleFindings.length === 0 ? (
+                  <p>No findings to show.</p>
+                ) : null}
+                <ol>
+                  {simpleFindings.map((finding) => (
+                    <li
+                      className={`proposal ${finding.status === 'supported' ? 'accepted' : finding.status === 'uncertain' ? 'uncertain' : 'rejected'}`}
+                      key={finding.id}
                     >
-                      {formatTime(span?.startMs ?? 0)}
-                    </button>
-                    <div>
-                      <div className="proposal-meta">
-                        <span>{proposal.disposition}</span>
-                        <span>{proposal.assessment.replaceAll('_', ' ')}</span>
-                        <span>{Math.round(proposal.confidence * 100)}%</span>
+                      <button
+                        className="proposal-time"
+                        onClick={() => seek(finding.startMs)}
+                      >
+                        {formatTime(finding.startMs)}
+                      </button>
+                      <div>
+                        <strong>
+                          {finding.status === 'not_an_error'
+                            ? 'Not an error'
+                            : finding.status === 'uncertain'
+                              ? 'Uncertain'
+                              : 'Supported'}
+                        </strong>
+                        <p>{finding.description}</p>
+                        <blockquote>{finding.evidence}</blockquote>
+                        <p>{finding.reason}</p>
                       </div>
-                      <h3>“{proposal.utterance}”</h3>
-                      {proposal.intendedMeaning ? (
-                        <p>Intended meaning: {proposal.intendedMeaning}</p>
-                      ) : null}
-                      <p>{proposal.explanation}</p>
-                      <ul>
-                        {(proposal.annotations.length > 0
-                          ? proposal.annotations
-                          : [
-                              {
-                                id: proposal.id,
-                                type: proposal.type,
-                                classification: proposal.classification,
-                                explanation: proposal.explanation,
-                                confidence: proposal.confidence,
-                              },
-                            ]
-                        ).map((annotation) => (
-                          <li key={annotation.id}>
-                            <code>
-                              {classificationLabel(
-                                annotation.classification.phenomenon,
-                              )}
-                            </code>{' '}
-                            · {annotation.type} ·{' '}
-                            {Math.round(annotation.confidence * 100)}%
-                            <p>{annotation.explanation}</p>
-                          </li>
-                        ))}
-                      </ul>
-                      <small>{proposal.dispositionReason}</small>
-                      {span?.transcriptExcerpt ? (
-                        <blockquote>{span.transcriptExcerpt}</blockquote>
-                      ) : null}
-                    </div>
-                  </li>
-                ))}
-              </ol>
+                    </li>
+                  ))}
+                  {proposals.map(({ proposal, span }) => (
+                    <li
+                      className={`proposal ${proposal.disposition}`}
+                      key={proposal.id}
+                    >
+                      <button
+                        className="proposal-time"
+                        onClick={() =>
+                          seek(Math.max(0, (span?.startMs ?? 0) - 750))
+                        }
+                      >
+                        {formatTime(span?.startMs ?? 0)}
+                      </button>
+                      <div>
+                        <div className="proposal-meta">
+                          <span>{proposal.disposition}</span>
+                          <span>
+                            {proposal.assessment.replaceAll('_', ' ')}
+                          </span>
+                          <span>{Math.round(proposal.confidence * 100)}%</span>
+                        </div>
+                        <h3>“{proposal.utterance}”</h3>
+                        {proposal.intendedMeaning ? (
+                          <p>Intended meaning: {proposal.intendedMeaning}</p>
+                        ) : null}
+                        <p>{proposal.explanation}</p>
+                        <ul>
+                          {(proposal.annotations.length > 0
+                            ? proposal.annotations
+                            : [
+                                {
+                                  id: proposal.id,
+                                  type: proposal.type,
+                                  classification: proposal.classification,
+                                  explanation: proposal.explanation,
+                                  confidence: proposal.confidence,
+                                },
+                              ]
+                          ).map((annotation) => (
+                            <li key={annotation.id}>
+                              <code>
+                                {classificationLabel(
+                                  annotation.classification.phenomenon,
+                                )}
+                              </code>{' '}
+                              · {annotation.type} ·{' '}
+                              {Math.round(annotation.confidence * 100)}%
+                              <p>{annotation.explanation}</p>
+                            </li>
+                          ))}
+                        </ul>
+                        <small>{proposal.dispositionReason}</small>
+                        {span?.transcriptExcerpt ? (
+                          <blockquote>{span.transcriptExcerpt}</blockquote>
+                        ) : null}
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              </section>
             </section>
-          </section>
+          </details>
           {evaluation ? (
             <EvaluationWorkbench
               sessionId={session.id}
               evaluation={evaluation}
               onSelectEvaluation={setEvaluation}
               onSeek={seek}
+              onPlayWindow={play}
             />
           ) : null}
         </>
@@ -637,4 +737,40 @@ function formatAlignment(media: MediaPlayback['media']): string {
       ? ''
       : ` · ±${media.timelineUncertaintyMs} ms`;
   return `${media.timelineAlignment} alignment${method ? ` · ${method}` : ''}${uncertainty}`;
+}
+
+function transcriptionSource(
+  tracks: MediaPlayback[],
+  metadata: unknown,
+): MediaPlayback | undefined {
+  const transcript =
+    metadata && typeof metadata === 'object' && 'transcript' in metadata
+      ? metadata.transcript
+      : null;
+  const sourceId =
+    transcript && typeof transcript === 'object' && 'sourceId' in transcript
+      ? transcript.sourceId
+      : null;
+  const learnerTracks = tracks.filter(
+    (t) => t.media.trackKind === 'learner_audio',
+  );
+  // Older runs did not save sourceId. Only infer it when there is one learner recording.
+  return sourceId
+    ? learnerTracks.find((t) => t.media.id === sourceId)
+    : learnerTracks.length === 1
+      ? learnerTracks[0]
+      : undefined;
+}
+
+function isWindowTranscription(metadata: unknown): boolean {
+  const transcript =
+    metadata && typeof metadata === 'object' && 'transcript' in metadata
+      ? metadata.transcript
+      : null;
+  return !!(
+    transcript &&
+    typeof transcript === 'object' &&
+    'inputScope' in transcript &&
+    transcript.inputScope === 'learner_windows'
+  );
 }

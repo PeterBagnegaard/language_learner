@@ -274,6 +274,9 @@ function CompletedReview({
     }
     return result;
   }, [observations]);
+  const simpleFindings = (evaluation.simpleFindings ?? []).filter(
+    (finding) => finding.status !== 'not_an_error',
+  );
   const recommended = observations.filter(
     ({ recommendedForReview }) => recommendedForReview,
   );
@@ -302,12 +305,12 @@ function CompletedReview({
           <div className="review-overview">
             <div>
               <h2>
-                {recommended.length > 0
+                {recommended.length + simpleFindings.length > 0
                   ? t(
-                      recommended.length === 1
+                      recommended.length + simpleFindings.length === 1
                         ? 'review.learningOpportunityOne'
                         : 'review.learningOpportunityMany',
-                      { count: recommended.length },
+                      { count: recommended.length + simpleFindings.length },
                     )
                   : t('review.conversationComplete')}
               </h2>
@@ -370,6 +373,27 @@ function CompletedReview({
                 }}
               />
               <div className="timeline-markers">
+                {simpleFindings.map((finding) => (
+                  <button
+                    key={finding.id}
+                    className="timeline-marker learning"
+                    aria-label={`${finding.status}: ${finding.description}`}
+                    data-tooltip={`${finding.status}: ${finding.description}`}
+                    style={{
+                      left: `${(finding.startMs / playback.durationMs) * 100}%`,
+                    }}
+                    onClick={() => {
+                      const segment = evaluation.transcript.find(
+                        (s) =>
+                          s.turnId !== null &&
+                          finding.turnIds.includes(s.turnId),
+                      );
+                      if (segment) setSelectedSegmentId(segment.id);
+                      playback.seek(finding.startMs);
+                      scrollToTranscript(finding.startMs, segment?.id);
+                    }}
+                  />
+                ))}
                 {observations.map((observation) => (
                   <button
                     aria-label={t('review.jumpTo', {
@@ -420,6 +444,68 @@ function CompletedReview({
           ))}
         </section>
 
+        {simpleFindings.length > 0 ? (
+          <section className="card">
+            <h2>Learning opportunities</h2>
+            <p>
+              Uncertain findings are included while this evaluator is being
+              developed.
+            </p>
+            {simpleFindings.map((finding) => (
+              <aside className="learning-note" key={finding.id}>
+                <div className="learning-note-heading">
+                  <strong>
+                    {finding.status === 'uncertain'
+                      ? 'Uncertain'
+                      : 'Supported finding'}
+                  </strong>
+                  <button
+                    onClick={() => {
+                      const segment = evaluation.transcript.find(
+                        (s) =>
+                          s.turnId !== null &&
+                          finding.turnIds.includes(s.turnId),
+                      );
+                      if (segment) setSelectedSegmentId(segment.id);
+                      playback.playFrom(finding.startMs);
+                      scrollToTranscript(finding.startMs, segment?.id);
+                    }}
+                  >
+                    Listen · {formatTime(finding.startMs)}
+                  </button>
+                </div>
+                <p>
+                  <span>{finding.evidence}</span>
+                </p>
+                <p>{finding.description}</p>
+                {finding.status === 'uncertain' ? (
+                  <p>
+                    <strong>Why uncertain:</strong> {finding.reason}
+                  </p>
+                ) : null}
+                {finding.candidates.length > 0 ? (
+                  <details>
+                    <summary>Evidence from the evaluators</summary>
+                    {finding.candidates.map((candidate) => (
+                      <p key={candidate.id}>
+                        <strong>
+                          {candidate.source === 'audio'
+                            ? 'Heard in audio'
+                            : 'Transcript'}
+                          :
+                        </strong>{' '}
+                        <q>{candidate.evidence}</q> — {candidate.description}
+                        {candidate.uncertainty
+                          ? ` (${candidate.uncertainty})`
+                          : ''}
+                      </p>
+                    ))}
+                  </details>
+                ) : null}
+              </aside>
+            ))}
+          </section>
+        ) : null}
         <div className="review-columns">
           <section className="card learner-transcript">
             <a href="/dictionary">Your dictionary →</a>
@@ -469,6 +555,19 @@ function CompletedReview({
                         text={segment.text}
                         language={session.task.targetLanguage}
                       />
+                      {simpleFindings
+                        .filter((f) => f.turnIds[0] === segment.turnId)
+                        .map((f) => (
+                          <aside className="learning-note" key={f.id}>
+                            <strong>
+                              {f.status === 'uncertain' ? 'Uncertain: ' : ''}
+                            </strong>
+                            {f.description}
+                            {f.status === 'uncertain' ? (
+                              <p>{f.reason}</p>
+                            ) : null}
+                          </aside>
+                        ))}
                       {segment.speaker === 'learner'
                         ? segmentObservations.map((observation) => (
                             <ObservationCard

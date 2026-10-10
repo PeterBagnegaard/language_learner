@@ -32,6 +32,21 @@ describe('evaluation publication and measurement eligibility', () => {
     ).toEqual({ publicationEligible: true, measurementEligible: false });
   });
 
+  it('allows simple learner review but never progress measurement', () => {
+    expect(
+      evaluationEligibility({
+        purpose: 'learner',
+        strategyKey: 'simple_audio_text_v1',
+      }),
+    ).toEqual({ publicationEligible: true, measurementEligible: false });
+    expect(
+      evaluationEligibility({
+        purpose: 'diagnostic',
+        strategyKey: 'simple_audio_text_v1',
+      }),
+    ).toEqual({ publicationEligible: false, measurementEligible: false });
+  });
+
   it('keeps diagnostic runs isolated and permits trusted learner baselines', () => {
     expect(
       evaluationEligibility({

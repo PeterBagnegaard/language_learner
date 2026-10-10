@@ -139,3 +139,43 @@ function boundaryEvidence(
 function unique(values: readonly string[]): string[] {
   return [...new Set(values)];
 }
+
+/** Tutor boundaries, never pause/duration limits, define simple evaluator windows. */
+export function contributionEvidenceWindows(
+  turns: readonly EvaluationTurn[],
+): LearnerEvidenceWindow[] {
+  const chronological = [...turns].sort(
+    (a, b) =>
+      a.startedAtMs - b.startedAtMs ||
+      a.endedAtMs - b.endedAtMs ||
+      a.id.localeCompare(b.id),
+  );
+  const windows: LearnerEvidenceWindow[] = [];
+  let current: LearnerEvidenceWindow | undefined;
+  for (const turn of chronological) {
+    if (turn.speaker === 'tutor') {
+      current = undefined;
+      continue;
+    }
+    if (!current) {
+      current = toWindow(turn, chronological);
+      windows.push(current);
+    } else {
+      current.turns = [...current.turns, turn];
+      current.turnIds = [...current.turnIds, turn.id];
+      current.endMs = Math.max(current.endMs, turn.endedAtMs);
+      current.id = `learner-window:${current.turnIds.join(':')}`;
+    }
+    const overlap = chronological.some(
+      (t) =>
+        t.speaker === 'tutor' &&
+        t.startedAtMs < turn.endedAtMs &&
+        t.endedAtMs > turn.startedAtMs,
+    );
+    if (overlap) {
+      current.boundaryUncertain = true;
+      current.boundaryReasons = ['overlapping_tutor_audio'];
+    }
+  }
+  return windows;
+}

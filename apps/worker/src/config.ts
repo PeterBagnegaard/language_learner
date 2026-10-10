@@ -37,8 +37,13 @@ const schema = z.object({
     .min(5_000)
     .default(60_000),
   EVALUATION_STRATEGY: z
-    .enum(['transcript_first_v1', 'realtime_audio_v1', 'hybrid_audio_text_v1'])
-    .default('hybrid_audio_text_v1'),
+    .enum([
+      'transcript_first_v1',
+      'realtime_audio_v1',
+      'hybrid_audio_text_v1',
+      'simple_audio_text_v1',
+    ])
+    .default('simple_audio_text_v1'),
   OBJECT_STORAGE_ENDPOINT: z.string().url().default('http://localhost:9000'),
   OBJECT_STORAGE_REGION: z.string().min(1).default('us-east-1'),
   OBJECT_STORAGE_BUCKET: z.string().min(3).default('language-learner-media'),

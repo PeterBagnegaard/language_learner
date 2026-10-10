@@ -688,7 +688,10 @@ registry.registerPath({
   operationId: 'getMediaPlayback',
   summary: 'Create a short-lived playback URL for owned retained media',
   security: secured,
-  request: { params: mediaIdParameters },
+  request: {
+    params: mediaIdParameters,
+    query: z.object({ variant: z.enum(['auto', 'original']).optional() }),
+  },
   responses: {
     200: {
       description: 'Private media reference and short-lived playback URL',

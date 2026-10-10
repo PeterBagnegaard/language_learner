@@ -1,8 +1,49 @@
 # Evaluation pipeline: resumption memory
 
-Last reviewed: 2026-09-22. The user is pausing evaluator improvements to work on
-other parts of the app. Read this when returning to evaluator work; it is context
+Last updated: 2026-10-05. Evaluator implementation has resumed with the simple
+strategy below. Older sections retain the 2026-09-22 hybrid review. This is context
 and a working method, not an instruction to resume experiments automatically.
+
+## 2026-10-05 update: simple error-only strategy
+
+The user requested and authorized `simple_audio_text_v1`: independent per-window
+transcript/audio error detection followed by a text-only adjudicator. Read ADR
+0026 and `docs/experiments/2026-10-04-simple-evaluation.md` before continuing.
+This strategy is selectable, with the existing hybrid default unchanged. It has
+no correction fields, taxonomy, verification loop, or recommendation cap.
+Preferred-language help is not an error or a vocabulary-gap finding. Pauses stay
+inside consecutive learner windows until tutor speech intervenes. Task snapshot
+language overrides the learner's current selected language for these evaluations.
+
+All supported and uncertain findings are exposed for review; rejected/merged
+proposals and exact inputs/outputs remain inspectable. Findings are stored as a
+validated evaluation artifact rather than fabricated classified observations.
+Diagnostic replay reruns only adjudication, validating saved evidence and context.
+Neither diagnostic runs nor this strategy update progress.
+
+Inspector UI update (2026-10-05): simple runs now use chronological learner-window
+navigation with transcript, Realtime, and adjudicator panels together. Replayed
+detector results are labelled reused output, never fabricated request inputs.
+Inputs, raw responses, configuration, and full artifacts are collapsed separately;
+final findings link to their source proposals. Window playback stops at the window
+end. Historical v21 detector traces lack source-version provenance, which the UI
+discloses rather than guessing. The audio "text only" issue remains deferred.
+
+Short reviewed conversation 3cde: v19 failed safely on quotation-wrapped evidence;
+a local contract fix and task-language fix preceded fresh v20 (completed, 30.367 s).
+v21 replayed v20 successfully (10.247 s). Both have two uncertain findings. English
+help requests and the payment phrase produced no findings; the known `Ein große`
+error was missed. Realtime sometimes claimed text-only input despite nonzero audio
+usage, and some descriptions supplied alternatives against instructions. No
+pronunciation-quality claim is justified. Do not start another full-run tuning
+loop: inspect the saved audio-stage requests/responses first. On 2026-10-06 the user requested a fresh b819 run: v21 failed after both
+Realtime attempts for the size-request window returned an unexpected text message
+alongside the inspection tool call. No final findings were published. The saved
+traces also repeat the no-audio claim despite audio input tokens. See
+`docs/experiments/2026-10-06-simple-b819.md`; no second run was made.
+
+The older hybrid review below remains historical context, not a requirement to
+reintroduce its complexity into the simple strategy.
 
 ## Read this first
 
@@ -269,3 +310,222 @@ package scripts for startup details; do not assume background services are up.
 
 Update this memory when review conclusions or the implementation materially
 change. Keep dated evidence separate from intended future behavior.
+
+## 2026-10-06 isolated size-window reproduction
+
+Realtime response diagnostics now retain `providerResponse` (full final response,
+including text output and status details), including incomplete responses. The
+simple adapter reports separate extra-message, malformed-call, call-count, and
+wrong-tool failures; acceptance rules and prompts are unchanged. Historical raw
+response summaries cannot recover discarded text.
+
+One user-requested reproduction of b819 v21's size window matched the saved PCM
+hash, prompt/schema/context/model. It completed in one attempt with no extra text
+message, but its tool output again claimed transcript-only input. The full local
+artifact is `test-results/evaluation/b819-size-window/reproduction.json`; see
+`docs/experiments/2026-10-06-simple-b819.md`. No new session evaluation was queued.
+
+Audio-only context experiment, 2026-10-06: one further user-requested call omitted
+all conversation text items for that same size window, retaining instructions,
+schema/model and matching audio bytes. It returned one valid tool call, `unclear`,
+no errors, and a recognizable hearing account, but still claimed no audio was
+provided. Usage again included 90 audio tokens. Context removal did not eliminate
+the claim in this sample. See `docs/experiments/2026-10-06-audio-only-context.md`
+and local `test-results/evaluation/b819-size-window/audio-only.json`. No full run.
+
+Minimal instruction experiment, 2026-10-06: same audio-only size window with one
+sentence, "Listen to the audio and report any language or pronunciation errors
+using submit_inspection." One valid response, `inspected`, two uncertain error
+proposals; no no-audio/text-only claim. Hearing account changed to `Ich mösch ...
+Die größten Portion du hast.` Not phonetic validation or proof of causality.
+Output was German and included corrections. Full artifact in local
+`test-results/evaluation/b819-size-window/minimal-instruction.json`; report in
+`docs/experiments/2026-10-06-minimal-audio-instruction.md`. Production unchanged.
+
+2026-10-07: user approved keeping the minimal audio-only configuration. Simple
+provider revision is now `simple-errors-v3`: Realtime sends no conversation text,
+only audio plus the single-sentence instruction and tool schema. Audio corrections
+and German prose are allowed. Adjudication writes explanations/optional corrections
+in `learner.primaryLanguage`, retaining target-language quotes/examples; transcript
+detection remains error-only. See ADR 0026 amendment. No paid run for this change.
+
+2026-10-08: user requested simplified transcript and adjudicator prompts. Revision
+`simple-errors-v4` removes the shared preamble; each is now five short sentences
+covering its task, preferred-language help, uncertainty, and output requirements.
+The audio prompt remains the same single sentence. No provider experiment run.
+
+2026-10-08 full b819 v22 run: saved simple-errors-v4 confirmed. Observed failed on
+flavor-order window after both audio attempts included ordinary commentary along
+with the inspection tool call. Full logging captured attempt 2's benign preamble,
+"I’ll take a quick listen and check for any wording or pronunciation issues."
+Attempt 1 again claimed text-only/no audio. No final findings at observation time;
+see `docs/experiments/2026-10-08-simple-b819.md`. Background retries can change a
+failed version later (prior v21 now reports completed in API).
+
+2026-10-08 commentary handling: simple audio now accepts commentary alongside
+exactly one valid `submit_inspection` call. Commentary remains in the complete
+response diagnostics and is not converted into findings. Missing/multiple/wrong
+or malformed calls and schema-invalid arguments still fail with bounded retries.
+User's added instruction "Don't write text, only call the function" is preserved;
+provider revision is `simple-errors-v5`. No paid run for this repair.
+
+2026-10-08 default/publication: user selected simple_audio_text_v1 as the default
+for new learner evaluations. API/worker defaults, repository fallback, and example
+environment now agree. Hybrid remains selectable; measurement stays disabled for
+simple. User also requested latest b819 result on ordinary review. Completed v23
+was copied atomically to learner-publication v24, including 27 transcript segments,
+5 traces, and 21 findings (3 supported, 11 uncertain, 7 not_an_error). v23 remains
+diagnostic and unchanged. v24 provider metadata records publicationSource; no model
+calls, progress updates, or human-review-label copies. Ordinary API verified v24.
+See ADR 0027. Full pnpm check passed; 10 database integration tests skipped.
+
+## 2026-10-08 detector input cleanup
+
+`simple-errors-v6` / strategy revision 3 removes detector note/status/uncertainty;
+errors have only evidence and description, each max 500. Audio retains heardText,
+uses note_errors, and inserts the task's target language into the requested
+pronunciation-focused instruction. No conversation text is sent to Realtime;
+its empty conversationTextItems trace field is gone. Provider schemas omit the
+generated $schema dialect marker.
+
+Text/adjudication context no longer contains window metadata. Consecutive
+same-speaker turns are joined; interrupted tutor context uses its recorded
+transcript with timingUncertain preserved. Existing persisted inputs remain
+unchanged, so older inspector versions still show their original input. Historical
+findings and detector replay remain supported. No paid evaluation was run for
+this cleanup; local contract, context, replay, and workspace checks validate code
+behavior, not language quality. See the latest ADR 0026 amendment.
+
+## 2026-10-08 adjudicator cleanup
+
+`simple-errors-v7`, strategy revision 4: detector errors include suggested_correction
+(max 500), passed into adjudication. New adjudicator input candidates omit IDs;
+output is learning_opportunities with error/suggested_correction/status/reason.
+User clarified “ignore errors outside the target language.” Both language names
+are substituted into the requested short adjudicator prompt. Candidate-coverage
+validation no longer applies to new model output; do not fabricate source links.
+Window traces retain detector proposals and corrections. Existing storage/API
+fields map error→evidence and suggested_correction→description, with empty
+candidateIds/candidates for new opportunities; historical reviews remain readable.
+Interrupted tutor text was already restored in revision 6 for new requests.
+No paid evaluation run was made for this cleanup.
+
+## 2026-10-08 pre-test fixes
+
+User-approved `simple-errors-v8` / strategy revision 5 retains preceding tutor
+turns that start before the learner window but end after its start, marking them
+timingUncertain. Tutors starting during/later than the active learner window are
+still excluded from preceding context. Both text and adjudicator receive this
+context. Simple Realtime output budget is 2,400 tokens, recorded in request traces;
+legacy adapters retain their existing default. Adjudication explicitly retains
+possible errors as uncertain and separates preferred-language explanations from
+target-language corrected examples. The user deferred the proposed writing-only
+error prohibition; do not add it before observing another such failure.
+No evaluation/provider call was made for these changes.
+
+## 2026-10-10 confirmed transcript boundary defect (b819 v25)
+
+User identified trailing Ich at 35.820–47.660 that belongs at 58.380–67.400.
+Read-only API inspection confirmed latest completed v25 uses gpt-transcribe on the
+complete learner track, wordTimestamps=false, estimated_from_live_turn_order.
+Live turn 9c849385-72a9-443d-b6bd-f022a9a9aafe ends “Zitronen Eiscreme.”;
+live turn 4d0bf49d-c85b-4397-a5ee-aca3008ebb74 starts “Ich möchte gerne”.
+The post-session alignment, not the recorded live split, moves Ich backward.
+
+Reproduced with the actual alignTranscriptionToLearnerTurns function, those two
+live turns, and their concatenated saved evaluation text; no provider call.
+Correct first span has 8 whitespace tokens versus 9 live tokens; edit distance 4,
+score 0.4500. Adding the following Ich gives 9 tokens, still distance 4, score
+0.4444, so greedy matching chooses it. Differences Sort/Sorte, gerne/gern, and
+Zitronen Eiscreme/Zitronen-Eiscreme contribute; punctuation is stripped inside
+whitespace tokens, not used as a boundary. Algorithm considers neither acoustic
+word timing nor the next turn's match. Source timestamps are copied unchanged.
+Tutor 49.534–58.317 remains correctly separate. Learner source metadata currently
+says audio_transcription even though turn alignment is only estimated.
+
+Recommended fix: transcribe each already-defined consecutive learner audio window
+separately and retain its window ownership, avoiding text-only redistribution
+across tutor boundaries. Word timestamps are not required for window ownership.
+Do not patch this one word manually or rely solely on greedy text-score tuning.
+No implementation or evaluation rerun was performed for this diagnosis.
+
+## 2026-10-10 original transcription audio playback
+
+Inspector now offers a separate Transcription input audio player above the
+conversation timeline. It requests the original retained learner recording via
+the ownership/retention-checked playback endpoint (variant=original), never the
+normalized playback derivative. It includes native seeking and a direct original
+file link, with refresh/error handling. Original and conversation players pause
+each other. New transcription metadata records sourceId; historical runs select
+only an unambiguous single learner recording. No evaluation rerun is required.
+
+## 2026-10-10 window transcription implementation
+
+Simple strategy revision 6 now crops each consecutive learner window first and
+transcribes with bounded concurrency two. No readComplete or text-based turn
+alignment occurs in this path. One segment covers each window; first turn ID is
+an anchor and metadata sourceTurnIds preserves all fragments. Grouped text is
+not split among fragments or copied to a single turn cache. Context includes
+each previous window once. All transcription completes before discovery so
+preceding context is deterministic; Realtime reuses those same audio crops.
+Legacy strategies retain full-track behavior; saved replay remains supported.
+
+Per-window records retain prompt/model/language fields, crop bounds/bytes/hash,
+raw response, usage and timing. Inspector selected-window panel exposes these
+records and labels its full audio player as the source recording for cropped
+runs. Regression tests cover the b819 Ich boundary example, parallel requests,
+whole-window ownership, exact crop reuse, and unavailable audio. No paid rerun
+was made. See ADR 0028 for remaining limitations and cost caveats.
+
+## 2026-10-10 v26 failure and empty-transcript handling
+
+Observed b819 v26 exhaust four worker attempts. Last attempt completed all 11
+window transcriptions; final failure was text evidence grounding at 141.676–143.440.
+gpt-transcribe returned an empty string, audio detector reported “mmm” with no
+errors, and the text detector incorrectly evaluated earlier context. Grounding
+correctly rejected those out-of-window quotations. An earlier observed attempt
+also had malformed Realtime JSON exhausting 2,400 output tokens; its local retry
+succeeded. Stage snapshots can be overwritten by later whole-job retries.
+
+Strategy revision 7 skips only text discovery for empty/whitespace transcripts,
+records reason=empty_transcript, and still runs audio discovery/adjudication.
+Empty successful transcripts also stay empty in subsequent context instead of
+falling back to live text. Grounding validation remains strict for nonempty text.
+Full pnpm check passed (10 DB tests skipped). User requested continued evaluation;
+one fresh diagnostic v27 was queued with the same strategy/policy.
+
+## 2026-10-10 v28 completed after grounding fixes
+
+v27 first attempt exposed nonempty-window context leakage too: active transcript
+“Okay. Walle.”, but text detector also quoted earlier ice-cream turns. Prompt
+revision simple-errors-v9 explicitly restricts findings to the transcript field;
+precedingTurns is context only. Text adapter now validates grounding before
+recording success, retains invalid raw responses as failed attempts, and retries
+only text discovery once on grounding errors. Persistent violations still fail;
+no candidates are silently discarded. Provider regression tests cover recovery
+and the two-attempt bound. pnpm check passed all 20 tasks (DB integration skipped).
+
+The development watcher restarted during v27's second attempt while this fix
+loaded, leaving an orphaned analyzing claim. Confirmed worker process restart,
+cancelled only its active pg-boss job, and marked v27 failed through repository
+fail with an explicit interruption message; all traces retained.
+
+Fresh diagnostic v28 completed 2026-10-10T14:35:51Z on its first whole-job attempt,
+using strategy revision 7 / prompt revision simple-errors-v9. All 11 audio crops
+transcribed and evaluated. Empty transcript at 141.676–143.440 skipped text only;
+no provider failures recorded in the final run. Seven adjudications persisted:
+one supported, five uncertain, one not_an_error. This verifies execution, not
+complete linguistic accuracy. Diagnostic run is not published to learner review.
+
+Verified corrected boundary in actual provider responses:
+35.820–47.660: “Welche Sorte? Ich möchte gern Schokolade und Zitronen-Eiscreme.”
+58.380–67.400: “Ich möchte gern eine sehr große Portion, die größte Portion, die du hast.”
+The later Ich stays in the correct window. Inspector link:
+http://localhost:3000/evaluation-inspector?sessionId=b819c026-4067-484a-8dfd-bd643b779f54&version=28
+
+## 2026-10-10 detector language and audio-only scope
+
+Prompt revision simple-errors-v10 replaces the transcript preferred-language help
+exception with target-language-only error detection, ignoring all other languages.
+Realtime now explicitly ignores capitalization, punctuation, and spelling errors
+because it only hears audio. No evaluation rerun requested or performed.

@@ -1,5 +1,8 @@
+import { createHash, randomUUID } from 'node:crypto';
+import { OpenAISimpleEvaluationProvider } from './simple-evaluation.provider.js';
 import {
   HybridAudioTextEvaluationStrategy,
+  SimpleAudioTextEvaluationStrategy,
   RealtimeAudioEvaluationStrategy,
   TranscriptFirstEvaluationStrategy,
   type SessionEvaluationStrategy,
@@ -30,6 +33,16 @@ export function createEvaluationStrategy(
   );
   const transcription = new OpenAIEvaluationTranscriptionProvider(config);
   switch (strategyKey) {
+    case 'simple_audio_text_v1':
+      return new SimpleAudioTextEvaluationStrategy(
+        audioEvidence,
+        transcription,
+        new OpenAISimpleEvaluationProvider(config),
+        {
+          newId: randomUUID,
+          hash: (value) => createHash('sha256').update(value).digest('hex'),
+        },
+      );
     case 'transcript_first_v1':
       return new TranscriptFirstEvaluationStrategy(
         audioEvidence,

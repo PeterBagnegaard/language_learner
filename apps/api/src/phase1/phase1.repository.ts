@@ -46,12 +46,13 @@ type Executor = Database | Transaction;
 type EvaluationStrategyKey =
   | 'transcript_first_v1'
   | 'realtime_audio_v1'
-  | 'hybrid_audio_text_v1';
+  | 'hybrid_audio_text_v1'
+  | 'simple_audio_text_v1';
 
 export class Phase1Repository {
   constructor(
     private readonly connection: DatabaseConnection,
-    private readonly defaultEvaluationStrategy: EvaluationStrategyKey = 'hybrid_audio_text_v1',
+    private readonly defaultEvaluationStrategy: EvaluationStrategyKey = 'simple_audio_text_v1',
   ) {}
 
   async getLearner(externalSubject: string): Promise<LearnerProfile | null> {

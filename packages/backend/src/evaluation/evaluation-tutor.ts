@@ -32,6 +32,7 @@ export type EvaluationTutorContext = {
     endMs: number;
     text: string;
   };
+  simpleFindings?: readonly import('./simple-evaluation.js').SimpleFinding[];
   observations: ReadonlyArray<{
     id: string;
     type: ObservationType;

@@ -6,9 +6,9 @@ describe('configuration', () => {
     expect(loadConfig({ NODE_ENV: 'test' }).AUDIO_RETENTION_DAYS).toBe(30);
   });
 
-  it('uses hybrid evaluation by default while preserving selectable baselines', () => {
+  it('uses simple evaluation by default while preserving selectable baselines', () => {
     expect(loadConfig({ NODE_ENV: 'test' }).EVALUATION_STRATEGY).toBe(
-      'hybrid_audio_text_v1',
+      'simple_audio_text_v1',
     );
     expect(
       loadConfig({

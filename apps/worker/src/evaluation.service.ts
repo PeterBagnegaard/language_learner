@@ -39,6 +39,9 @@ export class EvaluationJobService {
           policyKey: claim.options.policyKey,
           promptOverlay: claim.options.promptOverlay,
           transcriptOverride: claim.options.transcriptOverride,
+          ...(claim.options.simpleReplayArtifact
+            ? { simpleReplayArtifact: claim.options.simpleReplayArtifact }
+            : {}),
           hybridReplayArtifact:
             claim.options.hybridReplayArtifact === null
               ? null
@@ -99,50 +102,60 @@ export class EvaluationJobService {
         claim.input,
         claim.options.policyKey,
       );
-      await this.repository.recordTrace(claim.evaluationId, claim.claimToken, {
-        stage: 'adjudication',
-        status: 'completed',
-        configuration: {
-          proposalConfidenceThreshold: 0.7,
-          audioConfidenceThreshold: 0.6,
-          writtenOnlyDifferencesRejected: true,
-          duplicateIdentity:
-            'type + controlled phenomenon selection + normalized observedForm + normalized expectedForm',
-        },
-        output: {
-          proposals: evaluation.proposals.map((proposal) => ({
-            id: proposal.id,
-            disposition: proposal.disposition,
-            dispositionReason: proposal.dispositionReason,
-            annotationAdjudications: proposal.annotationAdjudications,
-            audioVerification: proposal.audioVerification,
-          })),
-        },
-      });
-      const policy = evaluationPolicy(claim.options.policyKey);
-      await this.repository.recordTrace(claim.evaluationId, claim.claimToken, {
-        stage: 'recommendation_selection',
-        status: 'completed',
-        configuration: {
-          policy,
-          ordering: ['importance', 'confidence', 'proposal_id'],
-          maximumRecommendations: policy.maximumRecommendations,
-        },
-        output: {
-          observations: evaluation.observations.map((observation) => ({
-            sourceProposalId: observation.sourceProposalId,
-            recommendedForReview: observation.recommendedForReview,
-            priorityRank: observation.priorityRank,
-            selectionReason: observation.recommendedForReview
-              ? 'selected'
-              : evaluation.proposals.find(
-                    ({ id }) => id === observation.sourceProposalId,
-                  )?.recommendedForReview
-                ? 'outside_recommendation_limit'
-                : 'proposal_not_recommended_by_policy',
-          })),
-        },
-      });
+      if (evaluation.simpleFindings === undefined) {
+        await this.repository.recordTrace(
+          claim.evaluationId,
+          claim.claimToken,
+          {
+            stage: 'adjudication',
+            status: 'completed',
+            configuration: {
+              proposalConfidenceThreshold: 0.7,
+              audioConfidenceThreshold: 0.6,
+              writtenOnlyDifferencesRejected: true,
+              duplicateIdentity:
+                'type + controlled phenomenon selection + normalized observedForm + normalized expectedForm',
+            },
+            output: {
+              proposals: evaluation.proposals.map((proposal) => ({
+                id: proposal.id,
+                disposition: proposal.disposition,
+                dispositionReason: proposal.dispositionReason,
+                annotationAdjudications: proposal.annotationAdjudications,
+                audioVerification: proposal.audioVerification,
+              })),
+            },
+          },
+        );
+        const policy = evaluationPolicy(claim.options.policyKey);
+        await this.repository.recordTrace(
+          claim.evaluationId,
+          claim.claimToken,
+          {
+            stage: 'recommendation_selection',
+            status: 'completed',
+            configuration: {
+              policy,
+              ordering: ['importance', 'confidence', 'proposal_id'],
+              maximumRecommendations: policy.maximumRecommendations,
+            },
+            output: {
+              observations: evaluation.observations.map((observation) => ({
+                sourceProposalId: observation.sourceProposalId,
+                recommendedForReview: observation.recommendedForReview,
+                priorityRank: observation.priorityRank,
+                selectionReason: observation.recommendedForReview
+                  ? 'selected'
+                  : evaluation.proposals.find(
+                        ({ id }) => id === observation.sourceProposalId,
+                      )?.recommendedForReview
+                    ? 'outside_recommendation_limit'
+                    : 'proposal_not_recommended_by_policy',
+              })),
+            },
+          },
+        );
+      }
       await this.repository.complete(
         claim.evaluationId,
         claim.claimToken,

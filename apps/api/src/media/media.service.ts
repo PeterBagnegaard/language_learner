@@ -108,7 +108,12 @@ export class MediaService {
     );
   }
 
-  async playback(externalSubject: string, sessionId: string, mediaId: string) {
+  async playback(
+    externalSubject: string,
+    sessionId: string,
+    mediaId: string,
+    variant: 'auto' | 'original' = 'auto',
+  ) {
     const media = await this.repository.getOwned(
       externalSubject,
       sessionId,
@@ -121,6 +126,7 @@ export class MediaService {
       throw new DomainError('invalid_state', 'Media retention has expired');
     }
     const usesDerivative =
+      variant !== 'original' &&
       media.playbackStatus === 'available' &&
       media.playbackObjectKey !== null &&
       media.playbackMediaType !== null;

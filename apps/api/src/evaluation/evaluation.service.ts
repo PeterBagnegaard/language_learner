@@ -30,7 +30,8 @@ export class EvaluationService {
       strategyKey:
         | 'transcript_first_v1'
         | 'realtime_audio_v1'
-        | 'hybrid_audio_text_v1';
+        | 'hybrid_audio_text_v1'
+        | 'simple_audio_text_v1';
       policyKey: 'balanced_v1' | 'communication_first_v1';
       promptOverlay: string | null;
       transcriptOverride: import('@language-learner/backend').EvaluationRunOptions['transcriptOverride'];
@@ -143,6 +144,12 @@ export class EvaluationService {
           endMs: selectedSegment.endMs,
           text: selectedSegment.text,
         },
+        simpleFindings: evaluation.simpleFindings.filter(
+          (finding) =>
+            finding.status !== 'not_an_error' &&
+            selectedSegment.turnId !== null &&
+            finding.turnIds.includes(selectedSegment.turnId),
+        ),
         observations: observations.map((observation) => ({
           id: observation.id,
           type: observation.type,

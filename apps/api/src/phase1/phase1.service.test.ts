@@ -232,7 +232,7 @@ describeDatabase('Phase 1 HTTP and PostgreSQL integration', () => {
         payload: {
           sessionId,
           evaluationVersion: 1,
-          strategyKey: 'hybrid_audio_text_v1',
+          strategyKey: 'simple_audio_text_v1',
           purpose: 'learner',
         },
       },
@@ -247,11 +247,11 @@ describeDatabase('Phase 1 HTTP and PostgreSQL integration', () => {
       }>
     >`SELECT strategy_key, purpose, publication_eligible, measurement_eligible, policy_key FROM evaluations WHERE session_id = ${sessionId} AND version = 1`;
     expect(evaluation).toEqual({
-      strategy_key: 'hybrid_audio_text_v1',
+      strategy_key: 'simple_audio_text_v1',
       purpose: 'learner',
       publication_eligible: true,
       measurement_eligible: false,
-      policy_key: 'communication_first_v1',
+      policy_key: 'balanced_v1',
     });
 
     const service = new Phase1Service(new Phase1Repository(connection));

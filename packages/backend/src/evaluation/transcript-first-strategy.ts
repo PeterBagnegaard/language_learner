@@ -47,6 +47,7 @@ export interface EvaluationTranscriptionProvider {
     primaryLanguage: string;
     targetLanguage: string;
     turns: SessionEvaluationInput['turns'];
+    window?: { id: string; turnIds: readonly string[] };
   }): Promise<EvaluationTranscript>;
 }
 

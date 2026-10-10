@@ -418,6 +418,27 @@ becomes a separate learning observation. This preserves one conversational
 finding for review while allowing progress in word order, nominal form,
 pragmatics, or another stable phenomenon to be measured independently.
 
+### Experimental simple evaluator
+
+`simple_audio_text_v1` is the experimental learner-review default and an alternative to the classified
+pipeline described above. Transcript and blind Realtime evaluators independently
+find errors in each complete learner contribution, then an adjudicator reconciles
+the proposals. Pauses do not split a contribution; intervening tutor speech does.
+Preferred-language help questions are not errors or vocabulary-gap findings.
+
+This strategy produces concise error descriptions and suggested corrections without
+taxonomy or confidence scores. Its audio detector uses a minimal audio-only prompt. Detector explanations
+may be in the target language; the adjudicator writes learner-facing explanations
+and optional corrections in the preferred language, preserving target-language
+examples. During development, all supported and uncertain findings
+are visible; uncertainty includes an explanation. Detector proposals, their suggested corrections, and adjudicator outputs remain
+inspectable per learner contribution. Audio readings do not edit the transcript.
+Detailed teaching belongs to the later conversation review tutor. These
+experimental findings do not update learner patterns or progress. The normal
+2–4-priority selection and classified-observation contract remain applicable to
+existing strategies; this experiment deliberately does not filter findings by
+priority. See ADR 0026.
+
 ### 9.4 Evaluation proposal → observation → pattern → review item
 
 These concepts must remain separate.
@@ -494,8 +515,8 @@ evaluation-transcript discovery independently, combine their candidate evidence,
 and adjudicate it in a later language-analysis stage. The audio branch must not
 receive the active learner transcript or the text branch's findings. Both
 branches may use only preceding conversation context and the active evidence
-window. The hybrid strategy is the experimental default for learner-facing
-conversation review. Its observations may be published into that review, but
+window. The simple strategy is the experimental default for learner-facing
+conversation review; hybrid remains selectable. Its observations may be published into that review, but
 must remain ineligible for learner-pattern and longitudinal progress updates
 until a later quality decision explicitly promotes them. Diagnostic reruns must
 not replace the published learner review or update learner progress.

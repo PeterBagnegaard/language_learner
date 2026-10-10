@@ -71,11 +71,19 @@ pnpm dev:worker
 The worker polls the transactional outbox, submits durable PostgreSQL-backed
 jobs, reads retained learner audio from object storage, and persists versioned
 evaluation output. It requires the evaluation model variables shown in
-`.env.example`. New sessions use `hybrid_audio_text_v1` with the
-communication-first policy by default. Those results are shown in learner
+`.env.example`. New sessions use `simple_audio_text_v1` by default. Those results are shown in learner
 reviews but are explicitly excluded from longitudinal progress measurement
 while the evaluator remains experimental. Set `EVALUATION_STRATEGY` to retain a
 transcript-first or Realtime baseline when needed.
+
+The inspector also offers **Simple audio + transcript (errors only)**
+(`simple_audio_text_v1`). It runs two independent window-level detectors and one
+adjudicator, preserves uncertain findings, and generates no corrections or
+classifications. Expand each stage to inspect exact inputs and outputs. Select a
+completed simple version under persisted evidence replay to rerun only its
+adjudicator. Reruns remain diagnostic. Set `EVALUATION_STRATEGY=simple_audio_text_v1`
+in both API and worker configuration to use it for new learner sessions; the
+simple pipeline is the default; hybrid remains selectable. See [ADR 0026](docs/adr/0026-simple-error-only-evaluation.md).
 
 For an isolated local evaluator experiment, process only the version selected
 in the inspector instead of draining every pending historical job:

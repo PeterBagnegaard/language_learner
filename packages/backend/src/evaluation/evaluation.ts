@@ -1,4 +1,10 @@
 import { z } from 'zod';
+import { contributionEvidenceWindows } from './evidence-window.js';
+import {
+  simpleFindingSchema,
+  validateSimpleAdjudication,
+  type SimpleFinding,
+} from './simple-evaluation.js';
 import type { LearnerProfile } from '../learner/learner.js';
 import type { SessionEvent } from '../session/session-event.js';
 import type { TaskSnapshot } from '../task/task.js';
@@ -171,6 +177,7 @@ export const evaluationStrategyResultSchema = z.strictObject({
   transcript: evaluationTranscriptSchema,
   proposals: z.array(evaluationProposalSchema).max(100),
   audioVerifications: z.array(audioVerificationResultSchema).max(100),
+  simpleFindings: z.array(simpleFindingSchema).optional(),
   providerMetadata: z.record(z.string(), z.unknown()).default({}),
 });
 export type EvaluationStrategyResult = z.infer<
@@ -257,6 +264,7 @@ export type AdjudicatedEvaluation = {
   transcript: EvaluationTranscript;
   proposals: readonly AdjudicatedProposal[];
   observations: readonly LearningObservationDraft[];
+  simpleFindings?: readonly SimpleFinding[];
 };
 
 const importanceScore = { low: 1, medium: 2, high: 3 } as const;
@@ -267,6 +275,48 @@ export function adjudicateEvaluation(
   policyKey: EvaluationPolicyKey = 'balanced_v1',
 ): AdjudicatedEvaluation {
   const result = evaluationStrategyResultSchema.parse(rawResult);
+  if (result.simpleFindings !== undefined) {
+    if (result.proposals.length || result.audioVerifications.length)
+      throw new Error(
+        'Simple findings cannot mix with legacy evaluation proposals',
+      );
+    const windows = contributionEvidenceWindows(input.turns);
+    const ids = new Set<string>();
+    for (const finding of result.simpleFindings) {
+      if (ids.has(finding.id)) throw new Error('Duplicate simple finding ID');
+      ids.add(finding.id);
+      const window = windows.find((w) => w.id === finding.windowId);
+      if (
+        !window ||
+        JSON.stringify(window.turnIds) !== JSON.stringify(finding.turnIds)
+      )
+        throw new Error('Simple finding has invalid window ownership');
+      validateSimpleAdjudication({ findings: [finding] }, finding.candidates);
+      const sourceTurns = finding.turnIds.map((id) =>
+        input.turns.find((t) => t.id === id && t.speaker === 'learner'),
+      );
+      if (
+        sourceTurns.some((t) => !t) ||
+        finding.endMs < finding.startMs ||
+        Math.min(...sourceTurns.map((t) => t!.startedAtMs)) !==
+          finding.startMs ||
+        Math.max(...sourceTurns.map((t) => t!.endedAtMs)) !== finding.endMs ||
+        !input.audioSources.some(
+          (s) =>
+            s.id === finding.audioReferenceId &&
+            s.trackKind === 'learner_audio',
+        )
+      ) {
+        throw new Error('Simple finding references invalid session evidence');
+      }
+    }
+    return {
+      transcript: result.transcript,
+      proposals: [],
+      observations: [],
+      simpleFindings: result.simpleFindings,
+    };
+  }
   const policy = evaluationPolicy(policyKey);
   const turns = new Map(input.turns.map((turn) => [turn.id, turn]));
   const segments = new Map(

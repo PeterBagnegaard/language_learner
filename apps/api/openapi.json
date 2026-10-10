@@ -4884,6 +4884,136 @@
                   "additionalProperties": false
                 }
               },
+              "simpleFindings": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "candidateIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "maxItems": 200
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "supported",
+                        "uncertain",
+                        "not_an_error"
+                      ]
+                    },
+                    "evidence": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 4000
+                    },
+                    "description": {
+                      "type": "string",
+                      "maxLength": 4000
+                    },
+                    "reason": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 4000
+                    },
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "windowId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "turnIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "minItems": 1
+                    },
+                    "startMs": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "endMs": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "audioReferenceId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "candidates": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "evidence": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 4000
+                          },
+                          "description": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 4000
+                          },
+                          "uncertainty": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "minLength": 1,
+                            "maxLength": 2000
+                          },
+                          "suggested_correction": {
+                            "type": "string",
+                            "maxLength": 500
+                          },
+                          "id": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "source": {
+                            "type": "string",
+                            "enum": [
+                              "transcript",
+                              "audio"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "evidence",
+                          "description",
+                          "id",
+                          "source"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "candidateIds",
+                    "status",
+                    "evidence",
+                    "description",
+                    "reason",
+                    "id",
+                    "windowId",
+                    "turnIds",
+                    "startMs",
+                    "endMs",
+                    "audioReferenceId",
+                    "candidates"
+                  ],
+                  "additionalProperties": false
+                },
+                "default": []
+              },
               "stageTraces": {
                 "type": "array",
                 "items": {
@@ -5060,7 +5190,8 @@
             "enum": [
               "transcript_first_v1",
               "realtime_audio_v1",
-              "hybrid_audio_text_v1"
+              "hybrid_audio_text_v1",
+              "simple_audio_text_v1"
             ],
             "default": "transcript_first_v1"
           },
@@ -8052,6 +8183,18 @@
             "required": true,
             "name": "mediaId",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "auto",
+                "original"
+              ]
+            },
+            "required": false,
+            "name": "variant",
+            "in": "query"
           }
         ],
         "responses": {

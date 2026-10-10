@@ -15,3 +15,6 @@ export * from './shared/domain-error.js';
 export * from './task/fixtures.js';
 export * from './task/task.js';
 export * from './dictionary/dictionary.js';
+
+export * from './evaluation/simple-evaluation.js';
+export * from './evaluation/simple-evaluation-strategy.js';

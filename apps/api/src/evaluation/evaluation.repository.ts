@@ -1,5 +1,6 @@
 import {
   DomainError,
+  simpleFindingSchema,
   evaluationPolicy,
   evaluationRunOptionsSchema,
   evaluationRerunStatus,
@@ -219,6 +220,9 @@ export class EvaluationQueryRepository {
         policySnapshot: run.policySnapshot,
         promptOverlay: run.promptOverlay,
         providerMetadata: run.providerMetadata,
+        simpleFindings: z
+          .array(simpleFindingSchema)
+          .parse(run.providerMetadata.simpleFindings ?? []),
         failureCode: run.failureCode,
         failureMessage: run.failureMessage,
         startedAt: run.startedAt?.toISOString() ?? null,
@@ -457,7 +461,8 @@ export class EvaluationQueryRepository {
       strategyKey:
         | 'transcript_first_v1'
         | 'realtime_audio_v1'
-        | 'hybrid_audio_text_v1';
+        | 'hybrid_audio_text_v1'
+        | 'simple_audio_text_v1';
       policyKey: 'balanced_v1' | 'communication_first_v1';
       promptOverlay: string | null;
       transcriptOverride: EvaluationRunOptions['transcriptOverride'];
@@ -476,13 +481,22 @@ export class EvaluationQueryRepository {
       }
       if (
         options.replaySourceVersion !== null &&
-        options.strategyKey !== 'hybrid_audio_text_v1'
+        options.strategyKey !== 'hybrid_audio_text_v1' &&
+        options.strategyKey !== 'simple_audio_text_v1'
       ) {
         throw new DomainError(
           'invalid_command',
-          'Persisted evidence replay is available only for diagnostic hybrid evaluations',
+          'Persisted evidence replay requires a diagnostic hybrid or simple evaluation',
         );
       }
+      if (
+        options.strategyKey === 'simple_audio_text_v1' &&
+        options.promptOverlay
+      )
+        throw new DomainError(
+          'invalid_command',
+          'Simple evaluation uses fixed error-only prompts',
+        );
       const [session] = await transaction
         .select({ status: sessions.status, version: sessions.version })
         .from(sessions)
@@ -514,20 +528,28 @@ export class EvaluationQueryRepository {
           ),
         )
         .limit(1);
-      const hybridReplayArtifact =
+      const replayArtifact =
         options.replaySourceVersion === null
           ? null
-          : await loadHybridReplayArtifact(
+          : await loadEvaluationReplayArtifact(
               transaction,
               sessionId,
               options.replaySourceVersion,
+              options.strategyKey,
             );
       const queuedOptions = {
         strategyKey: options.strategyKey,
         policyKey: options.policyKey,
         promptOverlay: options.promptOverlay,
         transcriptOverride: options.transcriptOverride,
-        hybridReplayArtifact,
+        hybridReplayArtifact:
+          options.strategyKey === 'hybrid_audio_text_v1'
+            ? replayArtifact
+            : null,
+        simpleReplayArtifact:
+          options.strategyKey === 'simple_audio_text_v1'
+            ? replayArtifact
+            : null,
       };
       let status: 'awaiting_evaluation';
       if (session.status === 'awaiting_evaluation' && existingOutbox) {
@@ -536,6 +558,7 @@ export class EvaluationQueryRepository {
           promptOverlay: existingOutbox.payload.promptOverlay,
           transcriptOverride: existingOutbox.payload.transcriptOverride,
           hybridReplayArtifact: existingOutbox.payload.hybridReplayArtifact,
+          simpleReplayArtifact: existingOutbox.payload.simpleReplayArtifact,
         });
         if (
           existingOutbox.payload.strategyKey !== options.strategyKey ||
@@ -544,7 +567,9 @@ export class EvaluationQueryRepository {
           JSON.stringify(existingRunOptions.transcriptOverride) !==
             JSON.stringify(queuedOptions.transcriptOverride) ||
           JSON.stringify(existingRunOptions.hybridReplayArtifact) !==
-            JSON.stringify(queuedOptions.hybridReplayArtifact)
+            JSON.stringify(queuedOptions.hybridReplayArtifact) ||
+          JSON.stringify(existingRunOptions.simpleReplayArtifact ?? null) !==
+            JSON.stringify(queuedOptions.simpleReplayArtifact)
         ) {
           throw new DomainError(
             'conflict',
@@ -737,10 +762,11 @@ export class EvaluationQueryRepository {
   }
 }
 
-async function loadHybridReplayArtifact(
+async function loadEvaluationReplayArtifact(
   transaction: EvaluationTransaction,
   sessionId: string,
   sourceEvaluationVersion: number,
+  strategyKey: string = 'hybrid_audio_text_v1',
 ): Promise<NonNullable<EvaluationRunOptions['hybridReplayArtifact']>> {
   const [source] = await transaction
     .select()
@@ -755,11 +781,11 @@ async function loadHybridReplayArtifact(
   if (
     !source ||
     source.status !== 'completed' ||
-    source.strategyKey !== 'hybrid_audio_text_v1'
+    source.strategyKey !== strategyKey
   ) {
     throw new DomainError(
       'invalid_command',
-      'Replay source must be a completed hybrid evaluation of this session',
+      'Replay source must be a completed evaluation of the same strategy and session',
     );
   }
   const executionSnapshot = z
@@ -823,6 +849,20 @@ async function loadHybridReplayArtifact(
       'conflict',
       'Session evidence changed after the replay source was created',
     );
+  }
+  if (strategyKey === 'simple_audio_text_v1') {
+    const artifact = z
+      .record(z.string(), z.unknown())
+      .parse(source.providerMetadata.simpleReplayArtifact);
+    return {
+      ...artifact,
+      sourceConfiguration: z
+        .object({ strategy: z.record(z.string(), z.unknown()) })
+        .parse(source.providerMetadata.executionSnapshot).strategy,
+      sourceEvaluationId: source.id,
+      sourceEvaluationVersion,
+      evidenceIdentityHash: sourceEvidenceHash,
+    };
   }
   const audioTrace = discoveryTraces.find(
     ({ stage }) => stage === 'audio_discovery',

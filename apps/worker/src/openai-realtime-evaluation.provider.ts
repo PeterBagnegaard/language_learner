@@ -59,6 +59,7 @@ export class RealtimeResponseStatusError extends Error {
     readonly statusDetails: unknown,
     readonly durationMs: number,
     readonly usage: unknown,
+    readonly providerResponse: Record<string, unknown> | null = null,
   ) {
     super(
       `Realtime evaluator response ended with status ${status}: ${JSON.stringify(statusDetails ?? null).slice(0, 1_000)}`,
@@ -77,6 +78,7 @@ class HybridAudioDiscoveryError extends AggregateError {
   }
 }
 export type ResponseResult = {
+  providerResponse?: Record<string, unknown> | null;
   responseId: string;
   calls: CompletedFunctionCall[];
   unexpectedOutput: boolean;
@@ -93,6 +95,7 @@ export interface RealtimeEvaluationConnection {
   configure(input: {
     instructions: string;
     tools: readonly unknown[];
+    maxOutputTokens?: number;
   }): Promise<void>;
   addTextContext(text: string): void;
   appendAudio(pcm: Uint8Array): void;
@@ -761,6 +764,7 @@ export class RealtimeConnection {
   async configure(input: {
     instructions: string;
     tools: readonly unknown[];
+    maxOutputTokens?: number;
   }): Promise<void> {
     this.send({
       type: 'session.update',
@@ -768,7 +772,7 @@ export class RealtimeConnection {
         type: 'realtime',
         instructions: input.instructions,
         output_modalities: ['text'],
-        max_output_tokens: 1_200,
+        max_output_tokens: input.maxOutputTokens ?? 1_200,
         audio: {
           input: {
             format: { type: 'audio/pcm', rate: 24_000 },
@@ -860,6 +864,7 @@ export class RealtimeConnection {
         response?.status_details ?? null,
         Date.now() - startedAt,
         response?.usage ?? null,
+        response,
       );
     }
     const calls = this.events
@@ -874,6 +879,7 @@ export class RealtimeConnection {
     const unexpectedOutputItems = summarizeUnexpectedOutput(response);
     return {
       responseId,
+      providerResponse: response,
       calls,
       unexpectedOutput: unexpectedOutputItems.some(
         ({ itemType, contentTypes }) =>
@@ -1093,6 +1099,7 @@ function retryableResponseStatusContractError(
     errorClass: 'incomplete_max_output_tokens',
     responseStatus: error.status,
     statusDetails: error.statusDetails,
+    providerResponse: error.providerResponse,
   });
 }
 
@@ -1110,6 +1117,7 @@ function toResponseDiagnostic(
     functionCallCount: response.calls.length,
     unexpectedOutput: response.unexpectedOutput,
     unexpectedOutputItems: response.unexpectedOutputItems ?? [],
+    providerResponse: response.providerResponse ?? null,
     malformedOutput: response.malformedOutput,
   };
 }

@@ -662,7 +662,8 @@ preceding context plus the active learner window. Their candidate union is
 adjudicated by a separately configurable text model before bounded acoustic
 resolution, deterministic validation, and recommendation selection. Both
 branches must complete; partial failure is visible rather than silently falling
-back. Hybrid runs are never publication-eligible.
+back. Hybrid learner runs are publication-eligible under ADR 0023, but remain ineligible
+for progress measurement; diagnostic runs cannot publish.
 
 Hybrid discovery candidates are grouped into application-owned evidence episodes
 by learner source-turn identity before adjudication. One episode owns one learner
@@ -787,6 +788,30 @@ repair hypotheses; hypothesis-aware forced choice is a separate acoustic
 check. If acoustic evidence resolves the only uncertainty, the existing text
 provider may perform one bounded linguistic reassessment. Intent and
 classification ambiguity remain separate and are not promoted mechanically.
+
+### Simple error-only alternative
+
+`simple_audio_text_v1` implements the same backend strategy boundary with shared
+consecutive-learner windows, independent transcript/audio error detection, and a
+text-only adjudicator. Each learner window is cropped and transcribed separately
+with concurrency two, producing one window-owned segment without greedy alignment
+against live text. Multi-turn ownership is retained in segment metadata; the first
+turn ID is a storage anchor, not a claimed word boundary. The crop is reused for
+audio detection. See ADR 0028.
+Realtime receives audio with a minimal instruction and no
+conversation text context. Adjudication localizes explanations and optional
+corrections to the preferred language. It does not run classification, a separate correction stage,
+targeted verification, reassessment, or recommendation filtering. Uncertain
+findings are retained and displayed explicitly during development.
+
+Its validated `simpleFindings` artifact is persisted on the evaluation and exposed
+as a typed API field, separate from legacy classified proposals and learning
+observations. Each finding owns a window, a decision, an error explanation, and a suggested
+correction. Detector candidates remain inspectable at window level; current
+adjudicator output does not assign per-candidate source references. Exact provider inputs and raw/parsed outputs are retained in
+stage traces. Diagnostic replay reuses detector artifacts with evidence/context
+identity validation. Providers remain inside worker adapters; clients render
+backend decisions. See ADR 0026 for contracts and limits.
 
 ### 11.1 Evaluation findings are not truth
 
@@ -1274,3 +1299,9 @@ The shared API client assembles a complete lookup using backend ordering keys.
 Clients display pending/failure states until completion, with retry after changes
 or failures. Matching metadata is separate from the notes fetched for matches.
 See ADR 0024 for continuation consistency and performance limits.
+
+The default for new learner evaluations is `simple_audio_text_v1` (ADR 0027).
+Explicitly configured strategies and immutable queued runs retain their selection.
+Simple learner findings can be published for review but do not update progress;
+diagnostic reruns remain isolated unless explicitly copied into a new published
+learner version with source provenance.

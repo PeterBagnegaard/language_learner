@@ -98,6 +98,24 @@ describe('media playback', () => {
       normalized: true,
     });
     expect(result.media).not.toHaveProperty('playbackObjectKey');
+    const original = await service.playback(
+      'clerk-subject',
+      media.sessionId,
+      media.id,
+      'original',
+    );
+    expect(storage.createPlaybackUrl).toHaveBeenLastCalledWith({
+      objectKey: media.objectKey,
+    });
+    expect(original.playback).toMatchObject({
+      mediaType: 'audio/webm',
+      normalized: false,
+    });
+    expect(repository.getOwned).toHaveBeenLastCalledWith(
+      'clerk-subject',
+      media.sessionId,
+      media.id,
+    );
   });
 
   it('does not sign expired retained media', async () => {

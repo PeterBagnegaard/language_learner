@@ -359,7 +359,10 @@ export class OpenAIEvaluationTranscriptionProvider
       filenameFor(input.audio.mediaType),
     );
     form.append('prompt', evaluationTranscriptionPrompt);
-    if (this.config.OPENAI_EVALUATION_TRANSCRIPTION_MODEL === 'whisper-1') {
+    if (
+      this.config.OPENAI_EVALUATION_TRANSCRIPTION_MODEL === 'whisper-1' &&
+      !input.window
+    ) {
       form.append('response_format', 'verbose_json');
       form.append('timestamp_granularities[]', 'word');
     } else if (
@@ -384,6 +387,66 @@ export class OpenAIEvaluationTranscriptionProvider
       throw new Error(`OpenAI transcription failed (${response.status})`);
     }
     const transcription = transcriptionResponseSchema.parse(payload);
+    if (input.window) {
+      if (!input.window.turnIds.length || input.audio.endMs === null)
+        throw new Error(
+          'Window transcription requires source turns and bounded audio',
+        );
+      const metadata = {
+        provider: 'openai',
+        model: this.config.OPENAI_EVALUATION_TRANSCRIPTION_MODEL,
+        sourceId: input.audio.sourceId,
+        inputScope: 'learner_window',
+        segmentAlignment: 'window_owned',
+        wordTimestamps: false,
+        windowId: input.window.id,
+        sourceTurnIds: [...input.window.turnIds],
+        requestId: response.headers.get('x-request-id'),
+        processingMs: Date.now() - startedAt,
+        usage:
+          isRecord(payload) && isRecord(payload.usage) ? payload.usage : null,
+        request: {
+          model: this.config.OPENAI_EVALUATION_TRANSCRIPTION_MODEL,
+          prompt: evaluationTranscriptionPrompt,
+          fields:
+            this.config.OPENAI_EVALUATION_TRANSCRIPTION_MODEL ===
+            'gpt-transcribe'
+              ? { 'languages[]': [input.targetLanguage, input.primaryLanguage] }
+              : { language: input.targetLanguage },
+          audio: {
+            sourceId: input.audio.sourceId,
+            startMs: input.audio.startMs,
+            endMs: input.audio.endMs,
+            mediaType: input.audio.mediaType,
+            bytes: input.audio.bytes.length,
+            sha256: createHash('sha256')
+              .update(input.audio.bytes)
+              .digest('hex'),
+          },
+        },
+        rawResponse: payload,
+      };
+      return {
+        segments: [
+          {
+            id: `evaluation:${input.window.id}`,
+            turnId: input.window.turnIds[0]!,
+            speaker: 'learner',
+            startMs: input.audio.startMs,
+            endMs: input.audio.endMs,
+            text: transcription.text,
+            confidence: null,
+            source: 'audio_transcription',
+            providerMetadata: {
+              alignment: 'window_owned',
+              windowId: input.window.id,
+              sourceTurnIds: [...input.window.turnIds],
+            },
+          },
+        ],
+        providerMetadata: metadata,
+      };
+    }
     const learnerTurns = input.turns.filter(
       ({ speaker }) => speaker === 'learner',
     );
@@ -443,6 +506,7 @@ export class OpenAIEvaluationTranscriptionProvider
       ),
       providerMetadata: {
         provider: 'openai',
+        sourceId: input.audio.sourceId,
         model: this.config.OPENAI_EVALUATION_TRANSCRIPTION_MODEL,
         wordTimestamps: Boolean(transcription.words),
         segmentAlignment: transcription.words

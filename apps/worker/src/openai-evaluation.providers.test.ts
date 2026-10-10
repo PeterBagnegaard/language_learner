@@ -2,10 +2,12 @@ import type {
   EvaluationTurn,
   HybridCandidate,
 } from '@language-learner/backend';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { loadWorkerConfig } from './config.js';
 import { z } from 'zod';
 import {
   alignTranscriptionToLearnerTurns,
+  OpenAIEvaluationTranscriptionProvider,
   containsSpokenPhrase,
   groupHybridCandidates,
   groundProviderEvidence,
@@ -117,6 +119,64 @@ const turns: EvaluationTurn[] = [
     metadata: {},
   },
 ];
+
+describe('window transcription', () => {
+  it('keeps the entire returned text in its audio window without live-text alignment', async () => {
+    const text = 'Ich möchte gern eine sehr große Portion.';
+    const request = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(
+        new Response(JSON.stringify({ text, usage: { seconds: 9 } }), {
+          headers: { 'x-request-id': 'test-request' },
+        }),
+      );
+    try {
+      const provider = new OpenAIEvaluationTranscriptionProvider(
+        loadWorkerConfig({
+          OPENAI_API_KEY: 'test-key',
+          OPENAI_EVALUATION_TRANSCRIPTION_MODEL: 'gpt-transcribe',
+        }),
+      );
+      const result = await provider.transcribe({
+        audio: {
+          sourceId: 'source',
+          mediaType: 'audio/wav',
+          bytes: new Uint8Array([1, 2, 3]),
+          startMs: 58380,
+          endMs: 67400,
+        },
+        primaryLanguage: 'en',
+        targetLanguage: 'de',
+        turns,
+        window: { id: 'learner-window:test', turnIds: turns.map((t) => t.id) },
+      });
+      expect(result.segments).toHaveLength(1);
+      expect(result.segments[0]).toMatchObject({
+        text,
+        startMs: 58380,
+        endMs: 67400,
+        turnId: turns[0]!.id,
+        providerMetadata: {
+          alignment: 'window_owned',
+          sourceTurnIds: turns.map((t) => t.id),
+        },
+      });
+      const form = request.mock.calls[0]![1]!.body as FormData;
+      expect(form.get('file')).toBeInstanceOf(Blob);
+      expect((form.get('file') as Blob).size).toBe(3);
+      expect(form.getAll('languages[]')).toEqual(['de', 'en']);
+      expect(form.has('timestamp_granularities[]')).toBe(false);
+      expect(result.providerMetadata).toMatchObject({
+        inputScope: 'learner_window',
+        rawResponse: { text },
+        request: { audio: { startMs: 58380, endMs: 67400, bytes: 3 } },
+      });
+      expect(JSON.stringify(result.providerMetadata)).not.toContain('test-key');
+    } finally {
+      request.mockRestore();
+    }
+  });
+});
 
 describe('GPT-Transcribe turn alignment', () => {
   it('aligns ordered transcript text onto persisted learner-turn bounds', () => {

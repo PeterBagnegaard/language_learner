@@ -13,6 +13,7 @@ import {
   type SessionEvaluation,
 } from '@language-learner/api-client';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { SimpleWindowInspector } from './simple-window-inspector';
 
 const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
 const client = createClient({ baseUrl: apiUrl });
@@ -22,7 +23,8 @@ type PolicyKey = EvaluationPolicies['items'][number]['key'];
 type StrategyKey =
   | 'transcript_first_v1'
   | 'realtime_audio_v1'
-  | 'hybrid_audio_text_v1';
+  | 'hybrid_audio_text_v1'
+  | 'simple_audio_text_v1';
 type FeedbackVerdict = 'useful' | 'correct_but_unimportant' | 'incorrect';
 
 const stageLabels: Record<
@@ -46,11 +48,13 @@ export function EvaluationWorkbench({
   evaluation,
   onSelectEvaluation,
   onSeek,
+  onPlayWindow,
 }: {
   sessionId: string;
   evaluation: SessionEvaluation;
   onSelectEvaluation(evaluation: SessionEvaluation): void;
   onSeek(milliseconds: number): void;
+  onPlayWindow(startMs: number, endMs: number): void;
 }) {
   const [versions, setVersions] = useState<EvaluationVersions['items']>([]);
   const [policies, setPolicies] = useState<EvaluationPolicies['items']>([]);
@@ -58,7 +62,7 @@ export function EvaluationWorkbench({
     'communication_first_v1',
   );
   const [strategyKey, setStrategyKey] = useState<StrategyKey>(
-    'transcript_first_v1',
+    'simple_audio_text_v1',
   );
   const [promptOverlay, setPromptOverlay] = useState('');
   const [replaySourceVersion, setReplaySourceVersion] = useState<number | null>(
@@ -85,7 +89,7 @@ export function EvaluationWorkbench({
 
   useEffect(() => {
     void refreshOptions();
-  }, [refreshOptions, run?.status]);
+  }, [refreshOptions, run?.status, run?.version]);
 
   const selectVersion = useCallback(
     async (version: number) => {
@@ -127,9 +131,16 @@ export function EvaluationWorkbench({
       body: {
         strategyKey,
         policyKey,
-        promptOverlay: promptOverlay.trim() || null,
-        replaySourceVersion:
-          strategyKey === 'hybrid_audio_text_v1' ? replaySourceVersion : null,
+        promptOverlay:
+          strategyKey === 'simple_audio_text_v1'
+            ? null
+            : promptOverlay.trim() || null,
+        replaySourceVersion: [
+          'hybrid_audio_text_v1',
+          'simple_audio_text_v1',
+        ].includes(strategyKey)
+          ? replaySourceVersion
+          : null,
       },
     });
     setBusy(false);
@@ -254,10 +265,10 @@ export function EvaluationWorkbench({
       <section className="card workbench-controls">
         <div>
           <p className="eyebrow">Evaluation workbench</p>
-          <h2>Policy experiments and trace</h2>
+          <h2>Evaluation version and runs</h2>
           <p>
-            Rerun retained evidence under a versioned policy. The fixed evidence
-            rules remain active even when an experiment overlay is supplied.
+            Select a saved version, then inspect each learner window and the
+            three components that evaluated it.
           </p>
           <p className="policy-description">
             Reruns require the background worker, send retained learner audio to
@@ -304,93 +315,108 @@ export function EvaluationWorkbench({
             </select>
           </label>
         </div>
-        <div className="experiment-form">
-          <label>
-            Evaluation strategy
-            <select
-              value={strategyKey}
-              onChange={(event) =>
-                setStrategyKey(event.target.value as StrategyKey)
-              }
-            >
-              <option value="transcript_first_v1">Transcript first</option>
-              <option value="realtime_audio_v1">
-                Realtime audio discovery (diagnostic)
-              </option>
-              <option value="hybrid_audio_text_v1">
-                Hybrid audio + transcript (diagnostic)
-              </option>
-            </select>
-          </label>
-          <p className="policy-description">
-            Reruns are diagnostic versions. They never replace the learner’s
-            published conversation review.
-          </p>
-          <label>
-            Policy
-            <select
-              value={policyKey}
-              onChange={(event) =>
-                setPolicyKey(event.target.value as PolicyKey)
-              }
-            >
-              {policies.map((policy) => (
-                <option value={policy.key} key={policy.key}>
-                  {policy.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <p className="policy-description">
-            {policies.find(({ key }) => key === policyKey)?.description}
-          </p>
-          {strategyKey === 'hybrid_audio_text_v1' ? (
+        <details>
+          <summary>Run a new evaluation</summary>
+          <div className="experiment-form">
             <label>
-              Persisted evidence replay
+              Evaluation strategy
               <select
-                value={replaySourceVersion ?? ''}
-                onChange={(event) =>
-                  setReplaySourceVersion(
-                    event.target.value ? Number(event.target.value) : null,
-                  )
-                }
+                value={strategyKey}
+                onChange={(event) => {
+                  setStrategyKey(event.target.value as StrategyKey);
+                  setReplaySourceVersion(null);
+                }}
               >
-                <option value="">Fresh transcript and discovery</option>
-                {versions
-                  .filter(
-                    (version) =>
-                      version.strategyKey === 'hybrid_audio_text_v1' &&
-                      version.status === 'completed',
-                  )
-                  .map((version) => (
-                    <option value={version.version} key={version.id}>
-                      Replay transcript + candidates from v{version.version}
-                    </option>
-                  ))}
+                <option value="transcript_first_v1">Transcript first</option>
+                <option value="realtime_audio_v1">
+                  Realtime audio discovery (diagnostic)
+                </option>
+                <option value="simple_audio_text_v1">
+                  Simple audio + transcript (errors only)
+                </option>
+                <option value="hybrid_audio_text_v1">
+                  Hybrid audio + transcript (diagnostic)
+                </option>
               </select>
             </label>
-          ) : null}
-          <label>
-            Developer prompt overlay
-            <textarea
-              rows={5}
-              maxLength={8_000}
-              value={promptOverlay}
-              onChange={(event) => setPromptOverlay(event.target.value)}
-              placeholder="Optional experiment instructions. These extend rather than replace the fixed evidence rules."
-            />
-          </label>
-          <button
-            disabled={busy || pollingVersion !== null}
-            onClick={() => void rerun()}
-          >
-            {busy
-              ? 'Queuing…'
-              : pollingVersion !== null
-                ? `Waiting for v${pollingVersion}…`
-                : 'Run new evaluation version'}
-          </button>
-        </div>
+            <p className="policy-description">
+              Reruns are diagnostic versions. They never replace the learner’s
+              published conversation review.
+            </p>
+            {strategyKey !== 'simple_audio_text_v1' ? (
+              <label>
+                Policy
+                <select
+                  value={policyKey}
+                  onChange={(event) =>
+                    setPolicyKey(event.target.value as PolicyKey)
+                  }
+                >
+                  {policies.map((policy) => (
+                    <option value={policy.key} key={policy.key}>
+                      {policy.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
+            <p className="policy-description">
+              {strategyKey === 'simple_audio_text_v1'
+                ? 'Detect all evidence-backed errors; retain uncertainty. No correction or priority filtering.'
+                : policies.find(({ key }) => key === policyKey)?.description}
+            </p>
+            {['hybrid_audio_text_v1', 'simple_audio_text_v1'].includes(
+              strategyKey,
+            ) ? (
+              <label>
+                Persisted evidence replay
+                <select
+                  value={replaySourceVersion ?? ''}
+                  onChange={(event) =>
+                    setReplaySourceVersion(
+                      event.target.value ? Number(event.target.value) : null,
+                    )
+                  }
+                >
+                  <option value="">Fresh transcript and discovery</option>
+                  {versions
+                    .filter(
+                      (version) =>
+                        version.strategyKey === strategyKey &&
+                        version.status === 'completed',
+                    )
+                    .map((version) => (
+                      <option value={version.version} key={version.id}>
+                        Replay transcript + candidates from v{version.version}
+                      </option>
+                    ))}
+                </select>
+              </label>
+            ) : null}
+            {strategyKey !== 'simple_audio_text_v1' ? (
+              <label>
+                Developer prompt overlay
+                <textarea
+                  rows={5}
+                  maxLength={8_000}
+                  value={promptOverlay}
+                  onChange={(event) => setPromptOverlay(event.target.value)}
+                  placeholder="Optional experiment instructions. These extend rather than replace the fixed evidence rules."
+                />
+              </label>
+            ) : null}
+            <button
+              disabled={busy || pollingVersion !== null}
+              onClick={() => void rerun()}
+            >
+              {busy
+                ? 'Queuing…'
+                : pollingVersion !== null
+                  ? `Waiting for v${pollingVersion}…`
+                  : 'Run new evaluation version'}
+            </button>
+          </div>
+        </details>
         {message ? <p className="workbench-message">{message}</p> : null}
       </section>
 
@@ -398,44 +424,78 @@ export function EvaluationWorkbench({
         <Comparison left={run} right={comparison.evaluation} />
       ) : null}
 
-      <div className="stage-list">
-        {Object.entries(stageLabels).map(([stage, label]) => {
-          const trace = traces.get(stage as keyof typeof stageLabels);
-          return (
-            <details className="card stage-card" open key={stage}>
-              <summary>
-                <span>{label}</span>
-                <strong>{trace?.status ?? 'not recorded'}</strong>
-              </summary>
-              {trace ? (
-                <>
-                  <StageSummary trace={trace} onSeek={onSeek} />
-                  <details className="trace-json">
-                    <summary>Exact configuration and structured output</summary>
-                    <h4>Configuration</h4>
-                    <pre>{JSON.stringify(trace.configuration, null, 2)}</pre>
-                    <h4>Output</h4>
-                    <pre>{JSON.stringify(trace.output, null, 2)}</pre>
-                  </details>
-                </>
-              ) : (
-                <p>
-                  This historical run predates explicit stage tracing, or the
-                  stage was not reached.
-                </p>
-              )}
-            </details>
-          );
-        })}
-      </div>
+      {run.strategyKey === 'simple_audio_text_v1' ? (
+        <SimpleWindowInspector
+          key={run.version}
+          run={run}
+          onPlayWindow={onPlayWindow}
+          versions={versions}
+          sessionId={sessionId}
+          onSeek={onSeek}
+        />
+      ) : null}
+      {run.strategyKey !== 'simple_audio_text_v1' ? (
+        <div className="stage-list">
+          {Object.entries(stageLabels)
+            .filter(
+              ([stage]) =>
+                run?.strategyKey !== 'simple_audio_text_v1' ||
+                traces.has(stage as keyof typeof stageLabels),
+            )
+            .map(([stage, label]) => {
+              const trace = traces.get(stage as keyof typeof stageLabels);
+              return (
+                <details className="card stage-card" open key={stage}>
+                  <summary>
+                    <span>
+                      {run.strategyKey === 'simple_audio_text_v1'
+                        ? ((
+                            {
+                              transcription: 'Transcript preparation',
+                              evidence_preparation: 'Learner windows',
+                              text_discovery: 'Transcript evaluator',
+                              audio_discovery: 'Realtime evaluator',
+                              linguistic_adjudication: 'Adjudicator',
+                            } as Record<string, string>
+                          )[stage] ?? label)
+                        : label}
+                    </span>
+                    <strong>{trace?.status ?? 'not recorded'}</strong>
+                  </summary>
+                  {trace ? (
+                    <>
+                      <StageSummary trace={trace} onSeek={onSeek} />
+                      <details className="trace-json">
+                        <summary>
+                          Exact configuration and structured output
+                        </summary>
+                        <h4>Configuration</h4>
+                        <pre>
+                          {JSON.stringify(trace.configuration, null, 2)}
+                        </pre>
+                        <h4>Output</h4>
+                        <pre>{JSON.stringify(trace.output, null, 2)}</pre>
+                      </details>
+                    </>
+                  ) : (
+                    <p>
+                      This historical run predates explicit stage tracing, or
+                      the stage was not reached.
+                    </p>
+                  )}
+                </details>
+              );
+            })}
+        </div>
+      ) : null}
 
       <section className="card feedback-panel">
         <p className="eyebrow">Human review</p>
         <h2>Review utterance findings</h2>
         <p>
-          Judge whether the utterance was correctly flagged, then assess each
-          linguistic category independently. Internal repair hypotheses are
-          diagnostic evidence, not canonical corrections.
+          {run.strategyKey === 'simple_audio_text_v1'
+            ? 'Record missed errors or a review note for this evaluation version.'
+            : 'Judge whether the utterance was correctly flagged, then assess each linguistic category independently.'}
         </p>
         <div className="feedback-proposals">
           {run.proposals.map((proposal) => {
@@ -621,6 +681,66 @@ function StageSummary({
   trace: EvaluationRun['stageTraces'][number];
   onSeek(milliseconds: number): void;
 }) {
+  if (
+    trace.configuration.strategyKey === 'simple_audio_text_v1' &&
+    trace.stage !== 'transcription'
+  ) {
+    return (
+      <div className="stage-items simple-stage-items">
+        {arrayValue(trace.output.windows).map((entry, index) => {
+          const request = simpleRecordValue(entry.request);
+          const context = simpleRecordValue(request.context);
+          const window = simpleRecordValue(context.window);
+          const startMs =
+            numberValue(entry.startMs) ?? numberValue(window.startMs);
+          return (
+            <section key={index}>
+              <strong>
+                {stringValue(entry.windowId) ??
+                  stringValue(entry.id) ??
+                  `Window ${index + 1}`}
+              </strong>
+              {startMs === null ? null : (
+                <button onClick={() => onSeek(startMs)}>
+                  Seek window · {formatTime(startMs)}
+                </button>
+              )}
+              <p>
+                {stringValue(entry.status)}
+                {entry.attempt ? ` · attempt ${String(entry.attempt)}` : ''}
+              </p>
+              <details>
+                <summary>Exact input</summary>
+                <pre>
+                  {JSON.stringify(
+                    entry.request ?? 'No request recorded; see output below.',
+                    null,
+                    2,
+                  )}
+                </pre>
+              </details>
+              <details open>
+                <summary>Output</summary>
+                <pre>
+                  {JSON.stringify(
+                    entry.findings ?? entry.parsed ?? entry.error ?? entry,
+                    null,
+                    2,
+                  )}
+                </pre>
+              </details>
+              {entry.rawResponse ? (
+                <details>
+                  <summary>Raw provider response</summary>
+                  <pre>{JSON.stringify(entry.rawResponse, null, 2)}</pre>
+                </details>
+              ) : null}
+            </section>
+          );
+        })}
+      </div>
+    );
+  }
   if (trace.stage === 'transcription') {
     const segments = arrayValue(trace.output.segments);
     return (
@@ -875,4 +995,10 @@ async function waitForEvaluation(
     await new Promise((resolve) => window.setTimeout(resolve, 1_000));
   }
   return null;
+}
+
+function simpleRecordValue(value: unknown): Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
 }

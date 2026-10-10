@@ -24,6 +24,7 @@ export const evaluationRunOptionsSchema = z.strictObject({
     })
     .nullable()
     .default(null),
+  simpleReplayArtifact: z.record(z.string(), z.unknown()).nullable().optional(),
   hybridReplayArtifact: z
     .record(z.string(), z.unknown())
     .nullable()

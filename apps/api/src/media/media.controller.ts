@@ -10,6 +10,7 @@ import {
   Param,
   Post,
   Req,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import type { FastifyRequest } from 'fastify';
@@ -71,6 +72,7 @@ export class MediaController {
 
   @Get(':mediaId/playback')
   playback(
+    @Query('variant') variant: unknown,
     @Param('sessionId') sessionId: string,
     @Param('mediaId') mediaId: string,
     @Req() request: FastifyRequest,
@@ -80,6 +82,7 @@ export class MediaController {
         request.authenticatedPrincipal!.externalSubject,
         uuidPathParameterSchema.parse(sessionId),
         uuidPathParameterSchema.parse(mediaId),
+        z.enum(['auto', 'original']).default('auto').parse(variant),
       ),
     );
   }

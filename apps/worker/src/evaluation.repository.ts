@@ -49,12 +49,14 @@ export type EvaluationJobPayload = {
   strategyKey:
     | 'transcript_first_v1'
     | 'realtime_audio_v1'
-    | 'hybrid_audio_text_v1';
+    | 'hybrid_audio_text_v1'
+    | 'simple_audio_text_v1';
   purpose: 'learner' | 'diagnostic';
   policyKey?: EvaluationRunOptions['policyKey'] | undefined;
   promptOverlay?: string | null;
   transcriptOverride?: EvaluationRunOptions['transcriptOverride'];
   hybridReplayArtifact?: EvaluationRunOptions['hybridReplayArtifact'];
+  simpleReplayArtifact?: EvaluationRunOptions['simpleReplayArtifact'];
 };
 
 export class EvaluationRepository {
@@ -81,11 +83,18 @@ export class EvaluationRepository {
         'Persisted evidence replay requires a diagnostic hybrid evaluation',
       );
     }
+    if (
+      payload.simpleReplayArtifact &&
+      (payload.purpose !== 'diagnostic' ||
+        payload.strategyKey !== 'simple_audio_text_v1')
+    )
+      throw new Error('Simple replay requires a diagnostic simple evaluation');
     const options = evaluationRunOptionsSchema.parse({
       policyKey: payload.policyKey,
       promptOverlay: payload.promptOverlay,
       transcriptOverride: payload.transcriptOverride,
       hybridReplayArtifact: payload.hybridReplayArtifact,
+      simpleReplayArtifact: payload.simpleReplayArtifact,
     });
     const policy = evaluationPolicy(options.policyKey);
     return this.connection.database.transaction(async (transaction) => {
@@ -233,13 +242,16 @@ export class EvaluationRepository {
         )
         .orderBy(asc(mediaReferences.createdAt));
 
-      if (options.hybridReplayArtifact !== null) {
+      if (
+        options.hybridReplayArtifact !== null ||
+        options.simpleReplayArtifact
+      ) {
         const replayIdentity = z
           .object({
             sessionId: z.string().uuid(),
             evidenceIdentityHash: z.string().regex(/^[a-f0-9]{64}$/),
           })
-          .parse(options.hybridReplayArtifact);
+          .parse(options.hybridReplayArtifact ?? options.simpleReplayArtifact);
         const currentIdentity = {
           sessionId: session.id,
           turns: persistedTurns.map((turn) => ({
@@ -278,6 +290,7 @@ export class EvaluationRepository {
           promptOverlay: existing.promptOverlay,
           transcriptOverride: payload.transcriptOverride,
           hybridReplayArtifact: payload.hybridReplayArtifact,
+          simpleReplayArtifact: payload.simpleReplayArtifact,
         }),
         input: {
           sessionId: session.id,
@@ -456,12 +469,32 @@ export class EvaluationRepository {
           })),
         );
       }
+      // Window-owned text cannot be split reliably into legacy per-turn caches.
+      if (
+        run.purpose === 'learner' &&
+        run.publicationEligible &&
+        evaluation.transcript.providerMetadata.inputScope === 'learner_windows'
+      ) {
+        await transaction
+          .update(turns)
+          .set({ evaluationTranscript: null })
+          .where(
+            and(
+              eq(turns.sessionId, run.sessionId),
+              eq(turns.speaker, 'learner'),
+            ),
+          );
+      }
       for (const segment of evaluation.transcript.segments) {
         if (
           run.purpose === 'learner' &&
           run.publicationEligible &&
           segment.turnId &&
-          segment.speaker === 'learner'
+          segment.speaker === 'learner' &&
+          !(
+            Array.isArray(segment.providerMetadata.sourceTurnIds) &&
+            segment.providerMetadata.sourceTurnIds.length > 1
+          )
         ) {
           await transaction
             .update(turns)
@@ -571,6 +604,9 @@ export class EvaluationRepository {
             ...run.providerMetadata,
             ...providerMetadata,
             transcript: evaluation.transcript.providerMetadata,
+            ...(evaluation.simpleFindings !== undefined
+              ? { simpleFindings: evaluation.simpleFindings }
+              : {}),
             ...(run.purpose === 'diagnostic'
               ? { diagnosticObservations: evaluation.observations }
               : {}),

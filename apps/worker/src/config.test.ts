@@ -9,10 +9,10 @@ describe('worker configuration', () => {
     ).toBe('gpt-transcribe');
   });
 
-  it('uses hybrid by default while preserving selectable baselines', () => {
+  it('uses simple evaluation by default while preserving selectable baselines', () => {
     expect(
       loadWorkerConfig({ OPENAI_API_KEY: 'test-key' }).EVALUATION_STRATEGY,
-    ).toBe('hybrid_audio_text_v1');
+    ).toBe('simple_audio_text_v1');
     expect(
       loadWorkerConfig({
         OPENAI_API_KEY: 'test-key',

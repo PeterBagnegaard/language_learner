@@ -6,13 +6,19 @@ const schema = z.strictObject({
   sessionId: z.string().uuid(),
   evaluationVersion: z.number().int().positive(),
   strategyKey: z
-    .enum(['transcript_first_v1', 'realtime_audio_v1', 'hybrid_audio_text_v1'])
+    .enum([
+      'transcript_first_v1',
+      'realtime_audio_v1',
+      'hybrid_audio_text_v1',
+      'simple_audio_text_v1',
+    ])
     .default('transcript_first_v1'),
   purpose: z.enum(['learner', 'diagnostic']).default('learner'),
   policyKey: evaluationRunOptionsSchema.shape.policyKey.optional(),
   promptOverlay: evaluationRunOptionsSchema.shape.promptOverlay.optional(),
   transcriptOverride:
     evaluationRunOptionsSchema.shape.transcriptOverride.optional(),
+  simpleReplayArtifact: evaluationRunOptionsSchema.shape.simpleReplayArtifact,
   hybridReplayArtifact:
     evaluationRunOptionsSchema.shape.hybridReplayArtifact.optional(),
 });
@@ -30,5 +36,8 @@ export function evaluationJobPayload(
     promptOverlay: parsed.promptOverlay ?? null,
     transcriptOverride: parsed.transcriptOverride ?? null,
     hybridReplayArtifact: parsed.hybridReplayArtifact ?? null,
+    ...(parsed.simpleReplayArtifact
+      ? { simpleReplayArtifact: parsed.simpleReplayArtifact }
+      : {}),
   };
 }

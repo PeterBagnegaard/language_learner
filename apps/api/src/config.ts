@@ -28,8 +28,9 @@ const schema = z
         'transcript_first_v1',
         'realtime_audio_v1',
         'hybrid_audio_text_v1',
+        'simple_audio_text_v1',
       ])
-      .default('hybrid_audio_text_v1'),
+      .default('simple_audio_text_v1'),
     AUDIO_RETENTION_DAYS: z.coerce.number().int().positive().default(30),
     OBJECT_STORAGE_ENDPOINT: z.string().url().default('http://localhost:9000'),
     OBJECT_STORAGE_PUBLIC_ENDPOINT: z.string().url().optional(),
