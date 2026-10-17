@@ -27,7 +27,9 @@
     "generate:api": "pnpm --filter @language-learner/api generate:openapi && pnpm --filter @language-learner/api-client generate && pnpm --filter @language-learner/api-client build",
     "test:realtime:web": "playwright test tests/realtime-web.spec.ts",
     "test": "turbo run test",
-    "typecheck": "turbo run check"
+    "typecheck": "turbo run check",
+    "dev:stop": "./scripts/stop-local.sh",
+    "dev:restart": "./scripts/start-local.sh --restart"
   },
   "devDependencies": {
     "@playwright/test": "1.62.1",

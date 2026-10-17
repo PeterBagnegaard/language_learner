@@ -51,6 +51,20 @@ evaluation worker with one command:
 pnpm dev:start
 ```
 
+If a previous development process is stuck or left behind, use:
+
+```sh
+pnpm dev:restart  # stop this project's app processes, then start the stack
+pnpm dev:stop     # stop app processes only; keep PostgreSQL and MinIO running
+```
+
+The equivalent commands are `./scripts/start-local.sh --restart` and
+`./scripts/stop-local.sh`. Normal startup detects existing project processes and
+asks for an explicit restart instead of launching duplicates. Restart stops the
+whole app stack, including the worker, so avoid it during an evaluation you want
+to finish. It preserves database and media volumes and does not kill unrelated
+projects occupying the same ports. Ctrl-C also cleans up the app's watchers.
+
 Use `pnpm dev:start -- --open` to also open the home and conversation pages in
 your browser. The script prints the dashboard, practice, evaluation-inspector,
 API-health, and MinIO-console URLs when it starts. Mobile development remains a

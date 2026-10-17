@@ -5,10 +5,34 @@ set -Eeuo pipefail
 repository_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$repository_dir"
 
-if [[ $# -gt 1 || ( $# -eq 1 && "$1" != "--open" ) ]]; then
-  echo "Usage: $0 [--open]" >&2
-  exit 2
+restart=false
+open_pages=false
+for argument in "$@"; do
+  case "$argument" in
+    --restart) restart=true ;;
+    --open) open_pages=true ;;
+    *) echo "Usage: $0 [--restart] [--open]" >&2; exit 2 ;;
+  esac
+done
+
+for command_name in node ps lsof; do
+  if ! command -v "$command_name" >/dev/null 2>&1; then
+    echo "Missing required command: $command_name" >&2
+    exit 1
+  fi
+done
+if [[ "$restart" == true ]]; then
+  node scripts/local-processes.mjs stop
 fi
+node scripts/local-processes.mjs check
+
+# Do not let Next silently choose a different port when another project owns it.
+for port in 3000 3001; do
+  if lsof -nP -iTCP:"$port" -sTCP:LISTEN >/dev/null 2>&1; then
+    echo "Port $port is occupied by another process. Stop it before starting this project." >&2
+    exit 1
+  fi
+done
 
 if [[ ! -f .env ]]; then
   echo "Missing .env. Create it with: cp .env.example .env" >&2
@@ -42,7 +66,7 @@ else
 fi
 
 echo "Starting PostgreSQL and MinIO..."
-"${compose[@]}" -f infrastructure/compose.yaml up -d
+"${compose[@]}" -f infrastructure/compose.yaml up -d --wait
 
 echo "Applying database migrations..."
 pnpm db:migrate
@@ -58,7 +82,7 @@ echo
 echo "Starting web, API, and evaluation worker. Press Ctrl-C to stop the app processes."
 echo "PostgreSQL and MinIO will keep running for the next launch."
 
-if [[ "${1:-}" == "--open" ]]; then
+if [[ "$open_pages" == true ]]; then
   if command -v open >/dev/null 2>&1; then
     (sleep 2; open http://localhost:3000/ http://localhost:3000/practice) &
   else
@@ -66,4 +90,13 @@ if [[ "${1:-}" == "--open" ]]; then
   fi
 fi
 
-exec pnpm dev
+# Keep the launcher alive so Ctrl-C and a failed child clean up watchers too.
+cleanup() {
+  trap - EXIT INT TERM
+  node scripts/local-processes.mjs stop
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+pnpm dev &
+wait "$!"
