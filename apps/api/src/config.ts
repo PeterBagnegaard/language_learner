@@ -22,6 +22,7 @@ const schema = z
       .string()
       .min(1)
       .default('gpt-transcribe'),
+    OPENAI_TASK_KEYWORD_MODEL: z.string().min(1).default('gpt-5.4-mini'),
     OPENAI_EVALUATION_TUTOR_MODEL: z.string().min(1).default('gpt-5.4-mini'),
     EVALUATION_STRATEGY: z
       .enum([

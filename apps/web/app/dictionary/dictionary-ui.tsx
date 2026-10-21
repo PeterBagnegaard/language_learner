@@ -59,6 +59,7 @@ export function DictionaryEditor({
   language,
   suggestedName,
   context = '',
+  defaultDescription,
   embedded = false,
   hasChildren = false,
   parentName = '',
@@ -69,6 +70,7 @@ export function DictionaryEditor({
   language: string;
   suggestedName?: string;
   context?: string;
+  defaultDescription?: string | undefined;
   embedded?: boolean;
   hasChildren?: boolean;
   parentName?: string;
@@ -89,7 +91,9 @@ export function DictionaryEditor({
   const entryLanguage = entry?.language ?? language;
   const editorId = useId();
   const [description, setDescription] = useState(
-    entry?.description ?? (context ? `Example: ${context}` : ''),
+    entry?.description ??
+      defaultDescription ??
+      (context ? `Example: ${context}` : ''),
   );
   const [forms, setForms] = useState(() => [
     ...(entry?.forms.map((form) => ({
@@ -593,9 +597,11 @@ function HighlightedTextarea({
 export function DictionaryText({
   text,
   language,
+  defaultDescription,
 }: {
   text: string;
   language: string;
+  defaultDescription?: string | undefined;
 }) {
   const { version, enabled } = useContext(DictionaryContext);
   const lookupId = useId();
@@ -861,7 +867,8 @@ export function DictionaryText({
               key={`new:${editor.suggestedName ?? ''}:${sourceExample}`}
               suggestedName={editor.suggestedName ?? ''}
               language={language}
-              context={sourceExample}
+              context={defaultDescription === undefined ? sourceExample : ''}
+              defaultDescription={defaultDescription}
               onClose={closeLookup}
             />
           )}

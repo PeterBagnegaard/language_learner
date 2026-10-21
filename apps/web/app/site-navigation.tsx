@@ -48,7 +48,7 @@ export function SiteNavigation() {
         <Link href="/history">Conversations</Link>
         <Link href="/reviews">Reviews</Link>
         <Link href="/dictionary">Dictionary</Link>
-        <Link href="/tasks/create">Create new task</Link>
+        <Link href="/tasks">Tasks</Link>
       </nav>
       <details className="site-navigation-menu" ref={menuRef}>
         <summary aria-label="Open configuration menu">

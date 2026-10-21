@@ -124,6 +124,15 @@ describe('createTaskInputSchema', () => {
 
   it('accepts a bounded roleplay definition', () => {
     expect(createTaskInputSchema.safeParse(input).success).toBe(true);
+    expect(
+      createTaskInputSchema.safeParse({
+        ...input,
+        criteria: [
+          { description: 'Confirm the reservation', required: true },
+          { description: 'Ask about breakfast', required: false },
+        ],
+      }).success,
+    ).toBe(true);
   });
 
   it('requires unique completion goals and rejects unknown fields', () => {

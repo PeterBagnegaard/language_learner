@@ -1,3 +1,4 @@
+import { taskKeywordsSchema, type TaskKeyword } from './task-keywords.js';
 import { DomainError } from '../shared/domain-error.js';
 
 export type TaskCriterion = {
@@ -28,6 +29,7 @@ export type RoleplayTask = {
   criteria: readonly TaskCriterion[];
   targetConcepts: readonly string[];
   published: boolean;
+  keywords?: TaskKeyword[];
 };
 
 export function validateTask(task: RoleplayTask): RoleplayTask {
@@ -41,7 +43,11 @@ export function validateTask(task: RoleplayTask): RoleplayTask {
   if (keys.size !== task.criteria.length) {
     throw new DomainError('invalid_command', 'Criterion keys must be unique');
   }
-  return { ...task, criteria: [...task.criteria] };
+  return {
+    ...task,
+    keywords: taskKeywordsSchema.parse(task.keywords ?? []),
+    criteria: [...task.criteria],
+  };
 }
 
 export type TaskSnapshot = Pick<
@@ -57,10 +63,12 @@ export type TaskSnapshot = Pick<
   | 'tutorRole'
   | 'objective'
   | 'criteria'
+  | 'keywords'
 >;
 
 export function snapshotTask(task: RoleplayTask): TaskSnapshot {
   return {
+    keywords: (task.keywords ?? []).map((item) => ({ ...item })),
     id: task.id,
     version: task.version,
     type: task.type,

@@ -1,5 +1,6 @@
 import {
   hintUsedPayloadSchema,
+  taskKeywordsSchema,
   languageSwitchPayloadSchema,
   learningCandidatePayloadSchema,
   taskCompletionRequestedPayloadSchema,
@@ -34,20 +35,41 @@ const approximateLevelSchema = z.enum([
   'advanced',
 ]);
 
+export const taskCriterionInputSchema = z.union([
+  z.string().trim().min(3).max(300),
+  z.strictObject({
+    description: z.string().trim().min(3).max(300),
+    required: z.boolean(),
+  }),
+]);
+
+const taskCriteriaInputSchema = z
+  .array(taskCriterionInputSchema)
+  .min(1)
+  .max(8)
+  .refine(
+    (items) =>
+      new Set(
+        items.map((item) =>
+          typeof item === 'string' ? item : item.description,
+        ),
+      ).size === items.length,
+    { message: 'Completion goals must be unique' },
+  );
+
 export const createTaskInputSchema = z.strictObject({
+  keywords: taskKeywordsSchema.optional(),
   title: z.string().trim().min(3).max(120),
   scenario: z.string().trim().min(10).max(1_000),
   learnerRole: z.string().trim().min(2).max(120),
   tutorRole: z.string().trim().min(2).max(120),
   objective: z.string().trim().min(5).max(500),
   approximateLevel: approximateLevelSchema,
-  criteria: z
-    .array(z.string().trim().min(3).max(300))
-    .min(1)
-    .max(8)
-    .refine((items) => new Set(items).size === items.length, {
-      message: 'Completion goals must be unique',
-    }),
+  criteria: taskCriteriaInputSchema,
+});
+
+export const updateTaskInputSchema = createTaskInputSchema.extend({
+  version: z.number().int().positive(),
 });
 
 export const idempotencyKeySchema = z.string().min(1).max(200);
@@ -134,6 +156,7 @@ export const taskResponseSchema = z.strictObject({
   objective: z.string(),
   criteria: z.array(taskCriterionResponseSchema),
   targetConcepts: z.array(z.string()),
+  keywords: taskKeywordsSchema.optional(),
   published: z.boolean(),
 });
 

@@ -316,7 +316,10 @@ describeDatabase('Phase 1 HTTP and PostgreSQL integration', () => {
         tutorRole: 'hotel receptionist',
         objective: 'Check in and ask about breakfast',
         approximateLevel: 'beginner',
-        criteria: ['Confirm the reservation', 'Ask about breakfast'],
+        criteria: [
+          { description: 'Confirm the reservation', required: true },
+          { description: 'Ask about breakfast', required: false },
+        ],
       },
     });
     expect(created.statusCode).toBe(201);
@@ -329,6 +332,11 @@ describeDatabase('Phase 1 HTTP and PostgreSQL integration', () => {
       published: true,
     });
     expect(created.json().criteria).toHaveLength(2);
+    expect(
+      created
+        .json()
+        .criteria.map(({ required }: { required: boolean }) => required),
+    ).toEqual([true, false]);
 
     const listed = await server.inject({ method: 'GET', url: '/v1/tasks' });
     expect(listed.json().items).toEqual(
@@ -359,6 +367,90 @@ describeDatabase('Phase 1 HTTP and PostgreSQL integration', () => {
     expect(otherLearnerTasks.map(({ id }) => id)).toContain(
       orderIceCreamEnDe.id,
     );
+  });
+
+  it('edits a task by creating a revision and preserves session criterion references', async () => {
+    await server.inject({
+      method: 'PATCH',
+      url: '/v1/me/learner-profile',
+      payload: learnerInput,
+    });
+    const created = await server.inject({
+      method: 'POST',
+      url: '/v1/tasks',
+      payload: {
+        title: 'Check in at a hotel',
+        scenario: 'The learner arrives at a hotel and speaks to reception.',
+        learnerRole: 'hotel guest',
+        tutorRole: 'hotel receptionist',
+        objective: 'Check in and ask about breakfast',
+        approximateLevel: 'beginner',
+        criteria: [
+          { description: 'Confirm the reservation', required: true },
+          { description: 'Ask about breakfast', required: false },
+        ],
+      },
+    });
+    const original = created.json();
+    const session = await server.inject({
+      method: 'POST',
+      url: '/v1/sessions',
+      payload: { taskId: original.id },
+    });
+    const firstCriterionId = original.criteria[0].id;
+    await connection.sql`
+      INSERT INTO session_events
+        (session_id, client_event_id, event_type, criterion_id, confidence, event_payload)
+      VALUES
+        (${session.json().id}, 'goal-completed', 'task_criterion_completed',
+         ${firstCriterionId}, 0.9, '{}'::jsonb)
+    `;
+
+    const updated = await server.inject({
+      method: 'PATCH',
+      url: `/v1/tasks/${original.id}`,
+      payload: {
+        version: original.version,
+        title: 'Check into a hotel',
+        scenario: original.scenario,
+        learnerRole: original.learnerRole,
+        tutorRole: original.tutorRole,
+        objective: original.objective,
+        approximateLevel: original.approximateLevel,
+        criteria: [
+          { description: 'Confirm the reservation', required: true },
+          { description: 'Ask about breakfast', required: false },
+        ],
+      },
+    });
+    expect(updated.statusCode).toBe(200);
+    expect(updated.json()).toMatchObject({
+      version: original.version + 1,
+      title: 'Check into a hotel',
+    });
+    expect(updated.json().id).not.toBe(original.id);
+    expect(updated.json().criteria[0].id).not.toBe(firstCriterionId);
+    expect(
+      updated
+        .json()
+        .criteria.map(({ required }: { required: boolean }) => required),
+    ).toEqual([true, false]);
+
+    const [preserved] = await connection.sql`
+      SELECT COUNT(*)::int AS count
+      FROM session_events AS event
+      JOIN task_criteria AS criterion ON criterion.id = event.criterion_id
+      WHERE event.session_id = ${session.json().id}
+        AND criterion.task_id = ${original.id}
+    `;
+    expect(preserved?.count).toBe(1);
+    const listed = await server.inject({ method: 'GET', url: '/v1/tasks' });
+    expect(
+      listed.json().items.map((task: { id: string }) => task.id),
+    ).toContain(updated.json().id);
+    expect(
+      listed.json().items.map((task: { id: string }) => task.id),
+    ).not.toContain(original.id);
   });
 
   it('keeps diagnostic reruns out of learner review selection and session state', async () => {

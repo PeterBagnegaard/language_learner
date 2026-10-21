@@ -125,6 +125,28 @@ export class Phase1Repository {
     return loaded[0] ?? null;
   }
 
+  async getCurrentOwnedTask(taskId: string, ownerUserId: string) {
+    const [source] = await this.connection.database
+      .select({ stableKey: tasks.stableKey })
+      .from(tasks)
+      .where(and(eq(tasks.id, taskId), eq(tasks.ownerUserId, ownerUserId)))
+      .limit(1);
+    if (!source) return null;
+    const [current] = await this.connection.database
+      .select({ id: tasks.id })
+      .from(tasks)
+      .where(
+        and(
+          eq(tasks.stableKey, source.stableKey),
+          eq(tasks.ownerUserId, ownerUserId),
+          eq(tasks.published, true),
+        ),
+      )
+      .orderBy(desc(tasks.version))
+      .limit(1);
+    return current ? this.getTask(current.id, ownerUserId) : null;
+  }
+
   async insertTask(task: RoleplayTask, ownerUserId: string) {
     return this.connection.database.transaction(async (transaction) => {
       await transaction.insert(tasks).values({
@@ -142,8 +164,65 @@ export class Phase1Repository {
         tutorRole: task.tutorRole,
         objective: task.objective,
         targetConcepts: [...task.targetConcepts],
+        keywords: task.keywords ?? [],
         published: task.published,
       });
+      await transaction.insert(taskCriteria).values(
+        task.criteria.map((criterion) => ({
+          ...criterion,
+          taskId: task.id,
+        })),
+      );
+      return task;
+    });
+  }
+
+  async insertTaskRevision(
+    task: RoleplayTask,
+    ownerUserId: string,
+    previousTaskId: string,
+    expectedVersion: number,
+  ) {
+    return this.connection.database.transaction(async (transaction) => {
+      const [current] = await transaction
+        .select({ version: tasks.version, stableKey: tasks.stableKey })
+        .from(tasks)
+        .where(
+          and(
+            eq(tasks.id, previousTaskId),
+            eq(tasks.ownerUserId, ownerUserId),
+            eq(tasks.published, true),
+          ),
+        )
+        .for('update');
+      if (!current) throw new DomainError('not_found', 'Task not found');
+      if (current.version !== expectedVersion)
+        throw new DomainError(
+          'conflict',
+          'Task changed while it was being edited. Reload and try again.',
+        );
+      await transaction.insert(tasks).values({
+        id: task.id,
+        ownerUserId,
+        stableKey: current.stableKey,
+        version: task.version,
+        type: task.type,
+        title: task.title,
+        scenario: task.scenario,
+        primaryLanguage: task.primaryLanguage,
+        targetLanguage: task.targetLanguage,
+        approximateLevel: task.approximateLevel,
+        learnerRole: task.learnerRole,
+        tutorRole: task.tutorRole,
+        objective: task.objective,
+        targetConcepts: [...task.targetConcepts],
+        keywords: task.keywords ?? [],
+        published: task.published,
+      });
+      await transaction
+        .update(tasks)
+        .set({ published: false })
+        .where(eq(tasks.id, previousTaskId));
       await transaction.insert(taskCriteria).values(
         task.criteria.map((criterion) => ({
           ...criterion,
@@ -392,6 +471,7 @@ export class Phase1Repository {
           objective: task.objective,
           criteria: [],
           targetConcepts: task.targetConcepts,
+          keywords: task.keywords,
           published: task.published,
         };
         grouped.set(task.id, result);

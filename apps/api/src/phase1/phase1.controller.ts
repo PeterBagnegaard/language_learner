@@ -29,6 +29,7 @@ import {
   learnerInputSchema,
   sessionEventInputSchema,
   turnInputSchema,
+  updateTaskInputSchema,
   uuidPathParameterSchema,
 } from './phase1.contracts.js';
 import { Phase1Service } from './phase1.service.js';
@@ -66,6 +67,21 @@ export class Phase1Controller {
       this.phase1.createTask(
         this.subject(request),
         createTaskInputSchema.parse(body),
+      ),
+    );
+  }
+
+  @Patch('tasks/:taskId')
+  updateTask(
+    @Param('taskId') taskId: string,
+    @Body() body: unknown,
+    @Req() request: FastifyRequest,
+  ) {
+    return this.call(() =>
+      this.phase1.updateTask(
+        this.subject(request),
+        uuidPathParameterSchema.parse(taskId),
+        updateTaskInputSchema.parse(body),
       ),
     );
   }

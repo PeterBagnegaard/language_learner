@@ -1305,3 +1305,20 @@ Explicitly configured strategies and immutable queued runs retain their selectio
 Simple learner findings can be published for review but do not update progress;
 diagnostic reruns remain isolated unless explicitly copied into a new published
 learner version with source provenance.
+
+## 27. Optional Task Keywords
+
+Learner-owned tasks are edited by creating a new row with the same stable key and
+next version, then unpublishing the previous row. Stale writes are rejected.
+Sessions and their completion events retain references to the original task
+revision, so edits affect future sessions and leave existing review context
+unchanged. See ADR 0030.
+
+Task vocabulary uses bounded target/meaning string pairs stored on tasks. A
+backend provider interface supports optional draft generation and translation
+of a supplied meaning; the API adapter owns provider details. Session snapshots
+retain the task keywords from session start, while generated or added keywords
+update the task for future sessions. Authenticated, locked task-row merges
+preserve concurrent additions without changing session lifecycle state. Clients
+render the list and reuse dictionary saving; they do not generate translations
+themselves. See ADR 0029.

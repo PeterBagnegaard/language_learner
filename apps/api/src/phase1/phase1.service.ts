@@ -5,12 +5,28 @@ import {
   snapshotTask,
   validateTask,
   type LearnerProfile,
+  type TaskKeyword,
   type SessionEvent,
   type Turn,
 } from '@language-learner/backend';
 import { Inject, Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
+import type { z } from 'zod';
+import type { taskCriterionInputSchema } from './phase1.contracts.js';
 import { Phase1Repository } from './phase1.repository.js';
+
+type TaskCriterionInput = z.infer<typeof taskCriterionInputSchema>;
+
+function mapTaskCriteria(criteria: TaskCriterionInput[]) {
+  return criteria.map((criterion, index) => ({
+    id: randomUUID(),
+    key: `goal_${index + 1}`,
+    description:
+      typeof criterion === 'string' ? criterion : criterion.description,
+    required: typeof criterion === 'string' ? true : criterion.required,
+    position: index + 1,
+  }));
+}
 
 @Injectable()
 export class Phase1Service {
@@ -64,7 +80,8 @@ export class Phase1Service {
         | 'intermediate'
         | 'upper_intermediate'
         | 'advanced';
-      criteria: string[];
+      criteria: TaskCriterionInput[];
+      keywords?: TaskKeyword[] | undefined;
     },
   ) {
     const learner = await this.repository.getLearner(externalSubject);
@@ -83,17 +100,63 @@ export class Phase1Service {
       learnerRole: input.learnerRole,
       tutorRole: input.tutorRole,
       objective: input.objective,
-      criteria: input.criteria.map((description, index) => ({
-        id: randomUUID(),
-        key: `goal_${index + 1}`,
-        description,
-        required: true,
-        position: index + 1,
-      })),
+      criteria: mapTaskCriteria(input.criteria),
       targetConcepts: [],
+      keywords: input.keywords ?? [],
       published: true,
     });
     return this.repository.insertTask(task, learner.ownerUserId);
+  }
+
+  async updateTask(
+    externalSubject: string,
+    taskId: string,
+    input: {
+      version: number;
+      title: string;
+      scenario: string;
+      learnerRole: string;
+      tutorRole: string;
+      objective: string;
+      approximateLevel:
+        | 'beginner'
+        | 'elementary'
+        | 'intermediate'
+        | 'upper_intermediate'
+        | 'advanced';
+      criteria: TaskCriterionInput[];
+      keywords?: TaskKeyword[] | undefined;
+    },
+  ) {
+    const learner = await this.repository.getLearner(externalSubject);
+    if (!learner) throw new DomainError('not_found', 'Task not found');
+    const current = await this.repository.getTask(taskId, learner.ownerUserId);
+    if (!current || current.version !== input.version)
+      throw new DomainError(
+        current ? 'conflict' : 'not_found',
+        current
+          ? 'Task changed while it was being edited. Reload and try again.'
+          : 'Task not found',
+      );
+    const task = validateTask({
+      ...current,
+      id: randomUUID(),
+      version: input.version + 1,
+      title: input.title,
+      scenario: input.scenario,
+      approximateLevel: input.approximateLevel,
+      learnerRole: input.learnerRole,
+      tutorRole: input.tutorRole,
+      objective: input.objective,
+      criteria: mapTaskCriteria(input.criteria),
+      keywords: input.keywords ?? [],
+    });
+    return this.repository.insertTaskRevision(
+      task,
+      learner.ownerUserId,
+      taskId,
+      input.version,
+    );
   }
 
   async createSession(

@@ -173,6 +173,10 @@ export const tasks = pgTable(
     tutorRole: text('tutor_role').notNull(),
     objective: text('objective').notNull(),
     targetConcepts: jsonb('target_concepts').$type<string[]>().notNull(),
+    keywords: jsonb('keywords')
+      .$type<{ target: string; meaning: string }[]>()
+      .notNull()
+      .default([]),
     published: boolean('published').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()

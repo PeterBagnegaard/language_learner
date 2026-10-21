@@ -18,3 +18,5 @@ export * from './dictionary/dictionary.js';
 
 export * from './evaluation/simple-evaluation.js';
 export * from './evaluation/simple-evaluation-strategy.js';
+
+export * from './task/task-keywords.js';

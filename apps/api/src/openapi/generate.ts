@@ -24,6 +24,7 @@ const {
   taskResponseSchema,
   turnInputSchema,
   turnResponseSchema,
+  updateTaskInputSchema,
 } = await import('../phase1/phase1.contracts.js');
 const {
   createMediaUploadInputSchema,
@@ -49,12 +50,19 @@ const {
   sessionEvaluationResponseSchema,
 } = await import('../evaluation/evaluation.contracts.js');
 
+const {
+  keywordGenerationInputSchema,
+  keywordAdditionSchema,
+  keywordsResponseSchema,
+} = await import('@language-learner/backend');
+
 const registry = new OpenAPIRegistry();
 const schemas = {
   learnerInput: registry.register('LearnerInput', learnerInputSchema),
   learner: registry.register('Learner', learnerResponseSchema),
   task: registry.register('Task', taskResponseSchema),
   createTaskInput: registry.register('CreateTaskInput', createTaskInputSchema),
+  updateTaskInput: registry.register('UpdateTaskInput', updateTaskInputSchema),
   session: registry.register('Session', sessionResponseSchema),
   sessions: registry.register('Sessions', sessionListResponseSchema),
   turnInput: registry.register('TurnInput', turnInputSchema),
@@ -150,6 +158,63 @@ const taskIdParameters = z.strictObject({
 const secured = [{ [bearerAuth.name]: [] }];
 
 registry.registerPath({
+  method: 'post',
+  path: '/v1/task-keywords/generate',
+  operationId: 'generateTaskKeywords',
+  summary: 'Generate optional keywords for a draft task',
+  security: secured,
+  request: { body: { content: json(keywordGenerationInputSchema) } },
+  responses: {
+    201: {
+      description: 'Keyword pairs',
+      content: json(keywordsResponseSchema),
+    },
+    400: errorResponse('Invalid request'),
+    401: errorResponse('Authentication required'),
+    404: errorResponse('Learner not found'),
+    503: errorResponse('Generation unavailable'),
+  },
+});
+registry.registerPath({
+  method: 'get',
+  path: '/v1/tasks/{taskId}/keywords',
+  operationId: 'getTaskKeywords',
+  summary: 'Get keywords for an owned task',
+  security: secured,
+  request: { params: taskIdParameters },
+  responses: {
+    200: {
+      description: 'Keyword pairs',
+      content: json(keywordsResponseSchema),
+    },
+    401: errorResponse('Authentication required'),
+    404: errorResponse('Task not found'),
+  },
+});
+registry.registerPath({
+  method: 'post',
+  path: '/v1/tasks/{taskId}/keywords',
+  operationId: 'addTaskKeywords',
+  summary:
+    'Generate missing task keywords or translate one supplied meaning',
+  security: secured,
+  request: {
+    params: taskIdParameters,
+    body: { content: json(keywordAdditionSchema) },
+  },
+  responses: {
+    201: {
+      description: 'Updated keyword pairs',
+      content: json(keywordsResponseSchema),
+    },
+    400: errorResponse('Invalid request'),
+    401: errorResponse('Authentication required'),
+    404: errorResponse('Task not found'),
+    503: errorResponse('Generation unavailable'),
+  },
+});
+
+registry.registerPath({
   method: 'get',
   path: '/health',
   operationId: 'getHealth',
@@ -239,6 +304,25 @@ registry.registerPath({
     400: errorResponse('Invalid task ID'),
     401: errorResponse('Authentication required'),
     404: errorResponse('Task not found'),
+  },
+});
+
+registry.registerPath({
+  method: 'patch',
+  path: '/v1/tasks/{taskId}',
+  operationId: 'updateTask',
+  summary: 'Update a task using its current version',
+  security: secured,
+  request: {
+    params: taskIdParameters,
+    body: { content: json(schemas.updateTaskInput) },
+  },
+  responses: {
+    200: { description: 'Updated speaking task', content: json(schemas.task) },
+    400: errorResponse('Invalid task definition'),
+    401: errorResponse('Authentication required'),
+    404: errorResponse('Task not found'),
+    409: errorResponse('Task changed since it was loaded'),
   },
 });
 

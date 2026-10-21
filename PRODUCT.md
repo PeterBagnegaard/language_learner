@@ -120,6 +120,9 @@ A task contains:
 - optional target vocabulary or grammar;
 - optional supporting asset such as an image.
 
+Each completion goal can be marked required or optional. Only required goals
+determine whether the task is completed; optional goals provide extra practice.
+
 The learner sees a short description of what they are trying to accomplish.
 Task descriptions use the learner’s first-person perspective: “I”, “me”, and
 “my” refer to the learner; “you” and “tutor” refer to the AI. Task creation offers
@@ -749,3 +752,14 @@ selected language. Browsing loads entries in pages; transcript lookup considers
 the complete dictionary regardless of browsing pages. A lookup remains pending
 until all matches have been checked. Failure or a dictionary change during lookup
 shows a retry action rather than presenting incomplete highlights as complete.
+
+### Optional task vocabulary
+
+Learners may generate relevant helpful phrases while creating a task or on demand in
+its conversation. Each item is a pair of strings: target-language wording and
+primary-language meaning; either string may contain several equivalent words.
+A + action translates a learner-supplied primary-language meaning into the target
+language. Keywords never block starting or completing a conversation. During the
+conversation they appear in an initially collapsed box below completion goals.
+Words use the dictionary selection flow, with their meaning prefilled instead of
+an example sentence. Saving a dictionary entry remains an explicit learner action.

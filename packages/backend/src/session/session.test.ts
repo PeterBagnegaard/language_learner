@@ -4,12 +4,22 @@ import { snapshotTask } from '../task/task.js';
 import type { SessionEvent } from './session-event.js';
 import { evaluationRerunStatus, Session } from './session.js';
 
-function activeSession(): Session {
+function activeSession(optionalGoals = false): Session {
   const session = Session.create({
     id: 'session-1',
     learnerId: 'learner-1',
     ownerUserId: 'user-1',
-    task: snapshotTask(orderIceCreamEnDe),
+    task: snapshotTask(
+      optionalGoals
+        ? {
+            ...orderIceCreamEnDe,
+            criteria: orderIceCreamEnDe.criteria.map((criterion, index) => ({
+              ...criterion,
+              required: index === 0,
+            })),
+          }
+        : orderIceCreamEnDe,
+    ),
   });
   session.activate(new Date('2026-08-19T10:00:00Z'));
   session.addTurn({
@@ -68,6 +78,15 @@ describe('Session', () => {
     session.end('natural', new Date('2026-08-19T10:05:00Z'));
     expect(session.snapshot.taskOutcome).toBe('completed');
     expect(session.snapshot.status).toBe('awaiting_evaluation');
+  });
+
+  it('allows completion when optional criteria are left incomplete', () => {
+    const session = activeSession(true);
+    session.ingestEvent(
+      criterionEvent('event-1', orderIceCreamEnDe.criteria[0]!.id),
+    );
+    session.end('natural', new Date('2026-08-19T10:05:00Z'));
+    expect(session.snapshot.taskOutcome).toBe('completed');
   });
 
   it('computes a partial outcome when some required criteria have evidence', () => {

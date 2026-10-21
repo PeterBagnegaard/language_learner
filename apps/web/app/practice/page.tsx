@@ -34,6 +34,7 @@ import {
   DictionaryProvider,
   DictionaryText,
 } from '../dictionary/dictionary-ui';
+import { TaskKeywords } from '../task-keywords/keyword-box';
 import { webRecordingAlignment } from '../recording-alignment';
 
 const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
@@ -696,36 +697,54 @@ export default function Home() {
             </ol>
           </section>
           {displayedTask ? (
-            <aside
-              className={`card practice-goals ${waitingForConversation ? 'is-waiting' : ''}`}
-            >
-              <p className="eyebrow">{t('create.goals')}</p>
-              <ol>
-                {displayedTask.criteria.map((criterion) => {
-                  const completed = completedCriterionIds.has(criterion.id);
-                  return (
-                    <li
-                      className={completed ? 'completed' : ''}
-                      key={criterion.id}
-                    >
-                      <span className="goal-status" aria-hidden="true">
-                        {completed ? '✓' : criterion.position}
-                      </span>
-                      <span>{criterion.description}</span>
-                    </li>
-                  );
-                })}
-              </ol>
-              {session ? (
-                <p className="practice-goal-progress">
-                  {t('practice.outcome', {
-                    outcome: session.taskOutcome ?? t('practice.inProgress'),
-                    completed: session.completedCriterionIds.length,
-                    total: session.task.criteria.length,
+            <div className="practice-sidebar">
+              <aside
+                className={`card practice-goals ${waitingForConversation ? 'is-waiting' : ''}`}
+              >
+                <p className="eyebrow">{t('create.goals')}</p>
+                <ol>
+                  {displayedTask.criteria.map((criterion) => {
+                    const completed = completedCriterionIds.has(criterion.id);
+                    return (
+                      <li
+                        className={completed ? 'completed' : ''}
+                        key={criterion.id}
+                      >
+                        <span className="goal-status" aria-hidden="true">
+                          {completed ? '✓' : criterion.position}
+                        </span>
+                        <span>
+                          {criterion.description}
+                          {!criterion.required && (
+                            <small className="task-goal-optional-label">
+                              {t('create.optional')}
+                            </small>
+                          )}
+                        </span>
+                      </li>
+                    );
                   })}
-                </p>
-              ) : null}
-            </aside>
+                </ol>
+                {session ? (
+                  <p className="practice-goal-progress">
+                    {t('practice.outcome', {
+                      outcome: session.taskOutcome ?? t('practice.inProgress'),
+                      completed: session.completedCriterionIds.length,
+                      total: session.task.criteria.length,
+                    })}
+                  </p>
+                ) : null}
+              </aside>
+              {displayedTask && (
+                <TaskKeywords
+                  key={displayedTask.id}
+                  taskId={displayedTask.id}
+                  initialItems={displayedTask.keywords ?? []}
+                  primaryLanguage={displayedTask.primaryLanguage}
+                  targetLanguage={displayedTask.targetLanguage}
+                />
+              )}
+            </div>
           ) : null}
         </div>
         {session && conversationStarted && status === 'ended' ? (

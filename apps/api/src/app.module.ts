@@ -1,3 +1,9 @@
+import { TaskKeywordController } from './task-keywords/task-keyword.controller.js';
+import {
+  TaskKeywordService,
+  TASK_KEYWORD_PROVIDER,
+} from './task-keywords/task-keyword.service.js';
+import { OpenAITaskKeywordProvider } from './task-keywords/openai-task-keyword.provider.js';
 import { DictionaryController } from './dictionary/dictionary.controller.js';
 import { DictionaryService } from './dictionary/dictionary.service.js';
 import { type DynamicModule, Module } from '@nestjs/common';
@@ -29,6 +35,7 @@ export class AppModule {
       module: AppModule,
       controllers: [
         DictionaryController,
+        TaskKeywordController,
         HealthController,
         EvaluationController,
         RealtimeController,
@@ -37,6 +44,11 @@ export class AppModule {
       ],
       providers: [
         DictionaryService,
+        TaskKeywordService,
+        {
+          provide: TASK_KEYWORD_PROVIDER,
+          useFactory: () => new OpenAITaskKeywordProvider(config),
+        },
         { provide: 'APP_CONFIG', useValue: config },
         {
           provide: EvaluationQueryRepository,

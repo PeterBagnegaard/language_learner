@@ -42,17 +42,46 @@ export type Task = {
         position: number;
     }>;
     targetConcepts: Array<string>;
+    keywords?: Array<{
+        target: string;
+        meaning: string;
+    }>;
     published: boolean;
 };
 
 export type CreateTaskInput = {
+    keywords?: Array<{
+        target: string;
+        meaning: string;
+    }>;
     title: string;
     scenario: string;
     learnerRole: string;
     tutorRole: string;
     objective: string;
     approximateLevel: 'beginner' | 'elementary' | 'intermediate' | 'upper_intermediate' | 'advanced';
-    criteria: Array<string>;
+    criteria: Array<string | {
+        description: string;
+        required: boolean;
+    }>;
+};
+
+export type UpdateTaskInput = {
+    keywords?: Array<{
+        target: string;
+        meaning: string;
+    }>;
+    title: string;
+    scenario: string;
+    learnerRole: string;
+    tutorRole: string;
+    objective: string;
+    approximateLevel: 'beginner' | 'elementary' | 'intermediate' | 'upper_intermediate' | 'advanced';
+    criteria: Array<string | {
+        description: string;
+        required: boolean;
+    }>;
+    version: number;
 };
 
 export type Session = {
@@ -76,6 +105,10 @@ export type Session = {
             description: string;
             required: boolean;
             position: number;
+        }>;
+        keywords?: Array<{
+            target: string;
+            meaning: string;
         }>;
     };
     status: 'created' | 'active' | 'ending' | 'awaiting_evaluation' | 'evaluating' | 'review_ready' | 'completed' | 'failed';
@@ -976,6 +1009,137 @@ export type DictionaryLookup = {
     continuation: string | null;
 };
 
+export type GenerateTaskKeywordsData = {
+    body?: {
+        title: string;
+        scenario: string;
+        objective: string;
+        learnerRole: string;
+        tutorRole: string;
+        meaning?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/v1/task-keywords/generate';
+};
+
+export type GenerateTaskKeywordsErrors = {
+    /**
+     * Invalid request
+     */
+    400: ErrorEnvelope;
+    /**
+     * Authentication required
+     */
+    401: ErrorEnvelope;
+    /**
+     * Learner not found
+     */
+    404: ErrorEnvelope;
+    /**
+     * Generation unavailable
+     */
+    503: ErrorEnvelope;
+};
+
+export type GenerateTaskKeywordsError = GenerateTaskKeywordsErrors[keyof GenerateTaskKeywordsErrors];
+
+export type GenerateTaskKeywordsResponses = {
+    /**
+     * Keyword pairs
+     */
+    201: {
+        items: Array<{
+            target: string;
+            meaning: string;
+        }>;
+    };
+};
+
+export type GenerateTaskKeywordsResponse = GenerateTaskKeywordsResponses[keyof GenerateTaskKeywordsResponses];
+
+export type GetTaskKeywordsData = {
+    body?: never;
+    path: {
+        taskId: string;
+    };
+    query?: never;
+    url: '/v1/tasks/{taskId}/keywords';
+};
+
+export type GetTaskKeywordsErrors = {
+    /**
+     * Authentication required
+     */
+    401: ErrorEnvelope;
+    /**
+     * Task not found
+     */
+    404: ErrorEnvelope;
+};
+
+export type GetTaskKeywordsError = GetTaskKeywordsErrors[keyof GetTaskKeywordsErrors];
+
+export type GetTaskKeywordsResponses = {
+    /**
+     * Keyword pairs
+     */
+    200: {
+        items: Array<{
+            target: string;
+            meaning: string;
+        }>;
+    };
+};
+
+export type GetTaskKeywordsResponse = GetTaskKeywordsResponses[keyof GetTaskKeywordsResponses];
+
+export type AddTaskKeywordsData = {
+    body?: {
+        meaning?: string;
+    };
+    path: {
+        taskId: string;
+    };
+    query?: never;
+    url: '/v1/tasks/{taskId}/keywords';
+};
+
+export type AddTaskKeywordsErrors = {
+    /**
+     * Invalid request
+     */
+    400: ErrorEnvelope;
+    /**
+     * Authentication required
+     */
+    401: ErrorEnvelope;
+    /**
+     * Task not found
+     */
+    404: ErrorEnvelope;
+    /**
+     * Generation unavailable
+     */
+    503: ErrorEnvelope;
+};
+
+export type AddTaskKeywordsError = AddTaskKeywordsErrors[keyof AddTaskKeywordsErrors];
+
+export type AddTaskKeywordsResponses = {
+    /**
+     * Updated keyword pairs
+     */
+    201: {
+        items: Array<{
+            target: string;
+            meaning: string;
+        }>;
+    };
+};
+
+export type AddTaskKeywordsResponse = AddTaskKeywordsResponses[keyof AddTaskKeywordsResponses];
+
 export type GetHealthData = {
     body?: never;
     path?: never;
@@ -1147,6 +1311,45 @@ export type GetTaskResponses = {
 };
 
 export type GetTaskResponse = GetTaskResponses[keyof GetTaskResponses];
+
+export type UpdateTaskData = {
+    body?: UpdateTaskInput;
+    path: {
+        taskId: string;
+    };
+    query?: never;
+    url: '/v1/tasks/{taskId}';
+};
+
+export type UpdateTaskErrors = {
+    /**
+     * Invalid task definition
+     */
+    400: ErrorEnvelope;
+    /**
+     * Authentication required
+     */
+    401: ErrorEnvelope;
+    /**
+     * Task not found
+     */
+    404: ErrorEnvelope;
+    /**
+     * Task changed since it was loaded
+     */
+    409: ErrorEnvelope;
+};
+
+export type UpdateTaskError = UpdateTaskErrors[keyof UpdateTaskErrors];
+
+export type UpdateTaskResponses = {
+    /**
+     * Updated speaking task
+     */
+    200: Task;
+};
+
+export type UpdateTaskResponse = UpdateTaskResponses[keyof UpdateTaskResponses];
 
 export type ListSessionsData = {
     body?: never;
