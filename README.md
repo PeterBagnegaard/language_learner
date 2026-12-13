@@ -1,15 +1,96 @@
 # Language Learner
 
-An evidence-based spoken language-learning product. Product behavior is defined in `PRODUCT.md`; system boundaries are defined in `ARCHITECTURE.md`.
+Language Learner is a work-in-progress app for practising real conversations with
+an AI tutor and learning from your own language use. You take a role in a scenario,
+such as checking into a hotel or ordering food, and work towards concrete goals.
+You can speak to the tutor or use the web app's written conversation mode, ask for
+brief help in your preferred language, and review useful learning opportunities
+after the conversation.
+
+The review connects feedback to the original conversation. For spoken sessions,
+you can replay the relevant audio alongside the transcript. You can also ask a
+review tutor to explain a sentence or suggest a more natural expression, and save
+words and phrases in a personal dictionary. The longer-term aim is to turn these
+moments into retrieval practice and later reuse; review scheduling and that wider
+learning loop are still being developed.
+
+## How AI is used
+
+### Conversation and evaluation have different jobs
+
+During a spoken task, a Realtime model acts as the other person in the scenario.
+It responds through WebRTC and uses function calls to propose completed task
+goals and a natural ending. The backend validates these events and determines the
+outcome from the task's required goals. This keeps communicative success separate
+from grammatical accuracy, while most correction happens after the task.
+
+### Realtime models also inspect recorded speech
+
+The default spoken evaluator uses a Realtime model in a second role: as an audio
+inspector for a completed conversation. It receives a recorded learner
+contribution and returns structured error proposals through a function call.
+It receives no transcript or text detector findings, so its hearing is independent
+of those inputs. This explores speech details that transcription can lose or
+normalize, such as word endings, pronunciation, and self-correction.
+
+The same audio contribution is transcribed separately and examined by a text
+model. A further model stage reconciles the two sets of proposals, combines
+duplicates, and marks findings as supported, uncertain, or not an error. Learner
+audio is grouped into contributions using recorded tutor boundaries, preserving
+adjacent recording fragments and pauses.
+
+```mermaid
+flowchart LR
+    A[Recorded learner contribution] --> B[Independent transcription]
+    A --> C[Realtime audio inspection]
+    B --> D[Text error detection]
+    C --> E[Reconcile proposals]
+    D --> E
+    E --> F[Conversation review]
+```
+
+Written conversations use a simpler evaluation strategy: a structured text
+analysis of the original messages, with findings checked against exact learner
+quotations. No speech or transcription is inferred from typed messages.
+
+### Model judgments remain inspectable
+
+Evaluation is built around retained evidence and replaceable strategies. Runs
+record model and prompt versions, stage inputs and outputs, source references,
+usage, and timing. A developer inspector makes it possible to trace a finding
+back to the audio or text that produced it and compare diagnostic runs without
+replacing the learner's published review. Selected strategies also support
+replaying saved intermediate results to isolate later-stage changes.
+
+Structured outputs and source checks help catch malformed responses and invalid
+evidence links; they do not prove that a linguistic judgment is correct. The
+current audio-and-text and written evaluators remain experimental, expose
+uncertainty, and do not update learner mastery or longitudinal progress. Other
+selectable strategies explore controlled linguistic classification and targeted
+audio verification.
+
+## Engineering foundation
+
+The project is a TypeScript monorepo with a Next.js web client, an Expo/React
+Native mobile client, a NestJS API, PostgreSQL, and S3-compatible media storage.
+Shared backend code owns task rules and evaluation orchestration, with AI
+providers behind integration adapters. Background workers run evaluation outside
+the live conversation path. Transactional job creation, idempotent commands, and
+versioned results support retries and investigation of failures. The web client
+currently has the most complete conversation-review experience.
+
+Product behavior is defined in [PRODUCT.md](PRODUCT.md); system boundaries are
+defined in [ARCHITECTURE.md](ARCHITECTURE.md). The [architecture decision
+records](docs/adr/) explain the main implementation choices and tradeoffs.
 
 ## Current status
 
 Phase 0 realtime acceptance passed on web, iOS, and Android. Phases 1 and 2 are
 implemented and accepted. Phase 3 post-session evaluation is implemented and
-operational behind a replaceable strategy boundary. The hybrid evaluator is the
-experimental learner-review default, but its final quality acceptance is
-deferred and its observations are not yet eligible for longitudinal progress
-measurement.
+operational behind a replaceable strategy boundary. The simple audio-and-text
+evaluator is the experimental learner-review default; hybrid remains selectable.
+Final evaluation quality acceptance is deferred, and these results are not yet
+eligible for longitudinal progress measurement.
 
 The project is now in early Phase 4. The web client has an annotated,
 audio-synchronized conversation review and an interactive evaluation tutor.
@@ -92,9 +173,10 @@ transcript-first or Realtime baseline when needed.
 
 The inspector also offers **Simple audio + transcript (errors only)**
 (`simple_audio_text_v1`). It runs two independent window-level detectors and one
-adjudicator, preserves uncertain findings, and generates no corrections or
-classifications. Expand each stage to inspect exact inputs and outputs. Select a
-completed simple version under persisted evidence replay to rerun only its
+adjudicator, preserves uncertain findings, and includes suggested corrections
+without controlled linguistic classifications. Expand each stage to inspect
+exact inputs and outputs. Select a completed simple version under persisted
+evidence replay to rerun only its
 adjudicator. Reruns remain diagnostic. Set `EVALUATION_STRATEGY=simple_audio_text_v1`
 in both API and worker configuration to use it for new learner sessions; the
 simple pipeline is the default; hybrid remains selectable. See [ADR 0026](docs/adr/0026-simple-error-only-evaluation.md).
