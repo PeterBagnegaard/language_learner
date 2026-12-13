@@ -206,6 +206,8 @@ function CompletedReview({
   tracks: MediaPlayback[];
 }) {
   const { t } = useLearnerLanguage();
+  const isWritten = session.conversationMode === 'text';
+  const writtenFindings = evaluation.writtenFindings ?? [];
   const timelineEndMs = Math.max(
     1,
     ...evaluation.transcript.map(({ endMs }) => endMs),
@@ -305,16 +307,33 @@ function CompletedReview({
           <div className="review-overview">
             <div>
               <h2>
-                {recommended.length + simpleFindings.length > 0
+                {recommended.length +
+                  simpleFindings.length +
+                  writtenFindings.length >
+                0
                   ? t(
-                      recommended.length + simpleFindings.length === 1
+                      recommended.length +
+                        simpleFindings.length +
+                        writtenFindings.length ===
+                        1
                         ? 'review.learningOpportunityOne'
                         : 'review.learningOpportunityMany',
-                      { count: recommended.length + simpleFindings.length },
+                      {
+                        count:
+                          recommended.length +
+                          simpleFindings.length +
+                          writtenFindings.length,
+                      },
                     )
                   : t('review.conversationComplete')}
               </h2>
-              <p>{t('review.instructions')}</p>
+              <p>
+                {t(
+                  isWritten
+                    ? 'written.reviewInstructions'
+                    : 'review.instructions',
+                )}
+              </p>
             </div>
             <div className="review-chips">
               {recommended.map((observation) => (
@@ -341,109 +360,137 @@ function CompletedReview({
           </div>
         </section>
 
-        <section className="card conversation-player">
-          <div className="compact-playback-controls">
-            <button
-              aria-label={
-                playback.playing
-                  ? t('review.pauseConversation')
-                  : t('review.playConversation')
-              }
-              className="playback-toggle"
-              onClick={playback.playing ? playback.pause : playback.play}
-              title={
-                playback.playing
-                  ? t('review.pauseConversation')
-                  : t('review.playConversation')
-              }
-            >
-              {playback.playing ? <PauseIcon /> : <PlayIcon />}
-            </button>
-            <div className="timeline learner-timeline">
-              <input
-                aria-label={t('review.position')}
-                type="range"
-                min={0}
-                max={playback.durationMs}
-                value={Math.min(playback.currentMs, playback.durationMs)}
-                onChange={(event) => {
-                  const seekMs = Number(event.target.value);
-                  playback.seek(seekMs);
-                  scrollToTranscript(seekMs);
-                }}
-              />
-              <div className="timeline-markers">
-                {simpleFindings.map((finding) => (
-                  <button
-                    key={finding.id}
-                    className="timeline-marker learning"
-                    aria-label={`${finding.status}: ${finding.description}`}
-                    data-tooltip={`${finding.status}: ${finding.description}`}
-                    style={{
-                      left: `${(finding.startMs / playback.durationMs) * 100}%`,
-                    }}
-                    onClick={() => {
-                      const segment = evaluation.transcript.find(
-                        (s) =>
-                          s.turnId !== null &&
-                          finding.turnIds.includes(s.turnId),
-                      );
-                      if (segment) setSelectedSegmentId(segment.id);
-                      playback.seek(finding.startMs);
-                      scrollToTranscript(finding.startMs, segment?.id);
-                    }}
-                  />
-                ))}
-                {observations.map((observation) => (
-                  <button
-                    aria-label={t('review.jumpTo', {
-                      label: phenomenonLabel(observation, t),
-                    })}
-                    className={`timeline-marker learning ${
-                      selectedSegment &&
-                      observationMatchesSegment(observation, selectedSegment)
-                        ? 'selected'
-                        : ''
-                    }`}
-                    data-tooltip={phenomenonLabel(observation, t)}
-                    key={observation.id}
-                    onClick={() => {
-                      const segment = evaluation.transcript.find((item) =>
-                        observationMatchesSegment(observation, item),
-                      );
-                      if (segment) setSelectedSegmentId(segment.id);
-                      const seekMs = observationStart(observation);
-                      playback.seek(seekMs);
-                      scrollToTranscript(seekMs, segment?.id);
-                    }}
-                    style={{
-                      left: `${(observationStart(observation) / playback.durationMs) * 100}%`,
-                    }}
-                  />
-                ))}
-              </div>
-              <div className="timeline-time">
-                <span>{formatTime(playback.currentMs)}</span>
-                <span>{formatTime(playback.durationMs)}</span>
+        {!isWritten && (
+          <section className="card conversation-player">
+            <div className="compact-playback-controls">
+              <button
+                aria-label={
+                  playback.playing
+                    ? t('review.pauseConversation')
+                    : t('review.playConversation')
+                }
+                className="playback-toggle"
+                onClick={playback.playing ? playback.pause : playback.play}
+                title={
+                  playback.playing
+                    ? t('review.pauseConversation')
+                    : t('review.playConversation')
+                }
+              >
+                {playback.playing ? <PauseIcon /> : <PlayIcon />}
+              </button>
+              <div className="timeline learner-timeline">
+                <input
+                  aria-label={t('review.position')}
+                  type="range"
+                  min={0}
+                  max={playback.durationMs}
+                  value={Math.min(playback.currentMs, playback.durationMs)}
+                  onChange={(event) => {
+                    const seekMs = Number(event.target.value);
+                    playback.seek(seekMs);
+                    scrollToTranscript(seekMs);
+                  }}
+                />
+                <div className="timeline-markers">
+                  {simpleFindings.map((finding) => (
+                    <button
+                      key={finding.id}
+                      className="timeline-marker learning"
+                      aria-label={`${finding.status}: ${finding.description}`}
+                      data-tooltip={`${finding.status}: ${finding.description}`}
+                      style={{
+                        left: `${(finding.startMs / playback.durationMs) * 100}%`,
+                      }}
+                      onClick={() => {
+                        const segment = evaluation.transcript.find(
+                          (s) =>
+                            s.turnId !== null &&
+                            finding.turnIds.includes(s.turnId),
+                        );
+                        if (segment) setSelectedSegmentId(segment.id);
+                        playback.seek(finding.startMs);
+                        scrollToTranscript(finding.startMs, segment?.id);
+                      }}
+                    />
+                  ))}
+                  {observations.map((observation) => (
+                    <button
+                      aria-label={t('review.jumpTo', {
+                        label: phenomenonLabel(observation, t),
+                      })}
+                      className={`timeline-marker learning ${
+                        selectedSegment &&
+                        observationMatchesSegment(observation, selectedSegment)
+                          ? 'selected'
+                          : ''
+                      }`}
+                      data-tooltip={phenomenonLabel(observation, t)}
+                      key={observation.id}
+                      onClick={() => {
+                        const segment = evaluation.transcript.find((item) =>
+                          observationMatchesSegment(observation, item),
+                        );
+                        if (segment) setSelectedSegmentId(segment.id);
+                        const seekMs = observationStart(observation);
+                        playback.seek(seekMs);
+                        scrollToTranscript(seekMs, segment?.id);
+                      }}
+                      style={{
+                        left: `${(observationStart(observation) / playback.durationMs) * 100}%`,
+                      }}
+                    />
+                  ))}
+                </div>
+                <div className="timeline-time">
+                  <span>{formatTime(playback.currentMs)}</span>
+                  <span>{formatTime(playback.durationMs)}</span>
+                </div>
               </div>
             </div>
-          </div>
-          {playback.playbackError ? (
-            <p className="error-banner">{playback.playbackError}</p>
-          ) : null}
-          {tracks.length === 0 ? (
-            <p className="muted">{t('review.audioUnavailable')}</p>
-          ) : null}
-          {tracks.map((track) => (
-            <audio
-              key={track.media.id}
-              preload="metadata"
-              ref={(element) => playback.registerAudio(track.media.id, element)}
-              src={track.playback.url}
-            />
-          ))}
-        </section>
+            {playback.playbackError ? (
+              <p className="error-banner">{playback.playbackError}</p>
+            ) : null}
+            {tracks.length === 0 ? (
+              <p className="muted">{t('review.audioUnavailable')}</p>
+            ) : null}
+            {tracks.map((track) => (
+              <audio
+                key={track.media.id}
+                preload="metadata"
+                ref={(element) =>
+                  playback.registerAudio(track.media.id, element)
+                }
+                src={track.playback.url}
+              />
+            ))}
+          </section>
+        )}
 
+        {writtenFindings.length > 0 && (
+          <section className="card written-findings">
+            <h2>{t('written.feedback')}</h2>
+            {writtenFindings.map((finding) => (
+              <aside key={finding.id} className="learning-note">
+                <button
+                  className="secondary"
+                  onClick={() => {
+                    const segment = evaluation.transcript.find(
+                      (s) => s.turnId === finding.turnId,
+                    );
+                    if (segment) {
+                      setSelectedSegmentId(segment.id);
+                      scrollToTranscript(segment.startMs, segment.id);
+                    }
+                  }}
+                >
+                  {t('written.viewMessage')}
+                </button>
+                <WrittenFindingNote finding={finding} />
+              </aside>
+            ))}
+          </section>
+        )}
         {simpleFindings.length > 0 ? (
           <section className="card">
             <h2>Learning opportunities</h2>
@@ -522,6 +569,7 @@ function CompletedReview({
                       overlapsObservation(segment, observation),
                     );
                 const active =
+                  !isWritten &&
                   playback.currentMs >= segment.startMs &&
                   playback.currentMs <= segment.endMs;
                 return (
@@ -534,12 +582,14 @@ function CompletedReview({
                       else transcriptItemRefs.current.delete(segment.id);
                     }}
                   >
-                    <button
-                      className="transcript-time"
-                      onClick={() => playback.playFrom(segment.startMs)}
-                    >
-                      {formatTime(segment.startMs)}
-                    </button>
+                    {!isWritten && (
+                      <button
+                        className="transcript-time"
+                        onClick={() => playback.playFrom(segment.startMs)}
+                      >
+                        {formatTime(segment.startMs)}
+                      </button>
+                    )}
                     <div>
                       <div className="transcript-turn-heading">
                         <span className="speaker-label">{segment.speaker}</span>
@@ -555,6 +605,13 @@ function CompletedReview({
                         text={segment.text}
                         language={session.task.targetLanguage}
                       />
+                      {writtenFindings
+                        .filter((f) => f.turnId === segment.turnId)
+                        .map((f) => (
+                          <aside className="learning-note" key={f.id}>
+                            <WrittenFindingNote finding={f} />
+                          </aside>
+                        ))}
                       {simpleFindings
                         .filter((f) => f.turnIds[0] === segment.turnId)
                         .map((f) => (
@@ -587,6 +644,34 @@ function CompletedReview({
         </div>
       </main>
     </DictionaryProvider>
+  );
+}
+
+function WrittenFindingNote({
+  finding,
+}: {
+  finding: NonNullable<Evaluation['writtenFindings']>[number];
+}) {
+  const { t } = useLearnerLanguage();
+  return (
+    <>
+      <blockquote>{finding.quote}</blockquote>
+      <p>
+        {finding.status === 'uncertain' && (
+          <strong>{t('written.uncertain')}: </strong>
+        )}
+        {finding.explanation}
+      </p>
+      {finding.suggestedCorrection && (
+        <p>
+          <strong>{t('written.correction')}: </strong>
+          {finding.suggestedCorrection}
+        </p>
+      )}
+      {finding.status === 'uncertain' && (
+        <p className="muted">{finding.reason}</p>
+      )}
+    </>
   );
 }
 

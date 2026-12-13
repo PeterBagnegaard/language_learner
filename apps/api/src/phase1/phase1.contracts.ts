@@ -25,6 +25,7 @@ export const learnerInputSchema = z.strictObject({
 
 export const createSessionInputSchema = z.strictObject({
   taskId: z.string().uuid(),
+  conversationMode: z.enum(['speech', 'text']).default('speech'),
 });
 
 const approximateLevelSchema = z.enum([
@@ -166,7 +167,9 @@ export const taskSnapshotResponseSchema = taskResponseSchema.omit({
   published: true,
 });
 
-export const turnResponseSchema = turnInputSchema;
+export const turnResponseSchema = turnInputSchema.extend({
+  sequence: z.number().int().nonnegative().nullable().optional(),
+});
 const eventResponseIdentity = {
   id: z.string().uuid(),
   createdAt: z.string().datetime(),
@@ -212,6 +215,7 @@ export const sessionEventResponseSchema = z.discriminatedUnion('type', [
 
 export const sessionResponseSchema = z.strictObject({
   id: z.string().uuid(),
+  conversationMode: z.enum(['speech', 'text']).default('speech'),
   learnerId: z.string().uuid(),
   ownerUserId: z.string().uuid(),
   task: taskSnapshotResponseSchema,
@@ -239,6 +243,7 @@ export const sessionResponseSchema = z.strictObject({
 export const sessionListItemResponseSchema = z.strictObject({
   id: z.string().uuid(),
   taskTitle: z.string(),
+  conversationMode: z.enum(['speech', 'text']).default('speech'),
   status: sessionResponseSchema.shape.status,
   taskOutcome: sessionResponseSchema.shape.taskOutcome,
   startedAt: z.string().datetime().nullable(),

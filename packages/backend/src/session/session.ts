@@ -31,10 +31,14 @@ export type Turn = {
   liveTranscript: string;
   evaluationTranscript: string | null;
   audioReferenceId: string | null;
+  sequence?: number | null;
   metadata: Readonly<Record<string, unknown>>;
 };
 
+export type ConversationMode = 'speech' | 'text';
+
 export type SessionState = {
+  conversationMode?: ConversationMode;
   id: string;
   learnerId: string;
   ownerUserId: string;
@@ -71,9 +75,11 @@ export class Session {
     learnerId: string;
     ownerUserId: string;
     task: TaskSnapshot;
+    conversationMode?: ConversationMode;
   }): Session {
     return new Session({
       ...input,
+      conversationMode: input.conversationMode ?? 'speech',
       status: 'created',
       version: 1,
       startedAt: null,
@@ -88,6 +94,7 @@ export class Session {
   static restore(state: SessionState): Session {
     return new Session({
       ...state,
+      conversationMode: state.conversationMode ?? 'speech',
       task: {
         ...state.task,
         criteria: state.task.criteria.map((criterion) => ({ ...criterion })),

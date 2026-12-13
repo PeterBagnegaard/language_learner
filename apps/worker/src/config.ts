@@ -15,6 +15,7 @@ const schema = z.object({
     .string()
     .min(1)
     .default('gpt-transcribe'),
+  OPENAI_WRITTEN_EVALUATION_MODEL: z.string().min(1).default('gpt-5.4-mini'),
   OPENAI_EVALUATION_MODEL: z.string().min(1).default('gpt-5.4-mini'),
   OPENAI_HYBRID_ADJUDICATION_MODEL: z
     .string()

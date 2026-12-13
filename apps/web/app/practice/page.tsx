@@ -28,7 +28,14 @@ import {
   type RealtimeEvidenceAction,
   type RealtimeDiagnostic,
 } from '@language-learner/openai-realtime';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+import { WrittenPractice } from './written-practice';
 import { useLearnerLanguage } from '../i18n/learner-language-provider';
 import {
   DictionaryProvider,
@@ -56,9 +63,71 @@ type Recording = {
   confirmedAt: number | null;
 };
 
-export default function Home() {
+export default function PracticePage() {
+  const { t } = useLearnerLanguage();
+  const [mode, setMode] = useState<'speech' | 'text'>('speech');
+  const [initialSessionId, setInitialSessionId] = useState<string | null>(null);
+  const [ready, setReady] = useState(false);
+  const [locked, setLocked] = useState(false);
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    setInitialSessionId(params.get('sessionId'));
+    if (params.get('mode') === 'write' || params.has('sessionId'))
+      setMode('text');
+    setReady(true);
+  }, []);
+  const chooseMode = (next: 'speech' | 'text') => {
+    if (locked || next === mode) return;
+    setMode(next);
+    setInitialSessionId(null);
+    const url = new URL(window.location.href);
+    url.searchParams.delete('sessionId');
+    if (next === 'text') url.searchParams.set('mode', 'write');
+    else url.searchParams.delete('mode');
+    window.history.replaceState(null, '', url);
+  };
+  const modeSelector = (
+    <fieldset className="practice-mode" disabled={locked}>
+      <legend>{t('written.mode')}</legend>
+      <div className="controls">
+        {(['speech', 'text'] as const).map((item) => (
+          <button
+            type="button"
+            key={item}
+            className={mode === item ? '' : 'secondary'}
+            aria-pressed={mode === item}
+            onClick={() => chooseMode(item)}
+          >
+            {t(item === 'speech' ? 'written.speak' : 'written.write')}
+          </button>
+        ))}
+      </div>
+    </fieldset>
+  );
+  if (!ready) return null;
+  return mode === 'text' ? (
+    <WrittenPractice
+      modeSelector={modeSelector}
+      initialSessionId={initialSessionId}
+      onLockedChange={setLocked}
+    />
+  ) : (
+    <SpeechPractice modeSelector={modeSelector} onLockedChange={setLocked} />
+  );
+}
+
+function SpeechPractice({
+  modeSelector,
+  onLockedChange,
+}: {
+  modeSelector: ReactNode;
+  onLockedChange: (locked: boolean) => void;
+}) {
   const { learner, language, t } = useLearnerLanguage();
   const [status, setStatus] = useState<ConnectionStatus>('idle');
+  useEffect(() => {
+    onLockedChange(['connecting', 'connected', 'ending'].includes(status));
+  }, [status, onLockedChange]);
   const [conversationStarted, setConversationStarted] = useState(false);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [requestedTaskId, setRequestedTaskId] = useState<string | null>(null);
@@ -635,6 +704,7 @@ export default function Home() {
               })}
             </p>
           )}
+          {modeSelector}
           <div className="controls practice-controls">
             {showStart ? (
               <button

@@ -109,6 +109,7 @@ export class Phase1Controller {
           this.subject(request),
           command.taskId,
           idempotencyKey ? idempotencyKeySchema.parse(idempotencyKey) : null,
+          command.conversationMode,
         ),
       );
     });

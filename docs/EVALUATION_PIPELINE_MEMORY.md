@@ -529,3 +529,26 @@ Prompt revision simple-errors-v10 replaces the transcript preferred-language hel
 exception with target-language-only error detection, ignoring all other languages.
 Realtime now explicitly ignores capitalization, punctuation, and spelling errors
 because it only hears audio. No evaluation rerun requested or performed.
+
+## 2026-10-21 written conversation evaluation
+
+ADR 0031 adds written_text_v1 for text sessions only. One structured text call
+returns up to four supported/uncertain findings, validated against exact learner
+message quotations. A bounded second attempt handles invalid output; messages
+are never normalized. The writtenFindings artifact, written_text transcript source,
+API output, review tutor, and inspector preserve modality. No audio/transcription
+is used. Written runs remain measurement ineligible; diagnostics cannot publish.
+Speech strategies/defaults and existing saved evidence are unchanged. Local fake
+provider tests cover persistence/publication and evidence contracts; this does
+not establish evaluator linguistic quality. Future evaluation refinement should
+retain original messages, strategy revisions, and exact request/response traces.
+
+Written smoke check: local hotel session c0027223-592e-4592-adb3-3482b8505584
+completed both required goals and published v1 from two typed learner messages.
+The initial written prompt produced a Spanish explanation despite the English
+preference. written-errors-v2 now names the explanation and correction languages
+explicitly in the developer instruction; diagnostic v2 completed with an English
+explanation and Spanish quote/correction, preserving published v1. This bounded
+check demonstrates execution/localization for one example, not broad linguistic
+reliability. No audio calls were used. Do not promote writing into measurement
+based on this check.

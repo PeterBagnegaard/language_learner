@@ -251,3 +251,12 @@ in `_test`, then run `pnpm --filter @language-learner/api exec vitest run
 src/dictionary/dictionary.integration.test.ts`. With the web dev server running,
 `pnpm exec playwright test tests/dictionary-web.spec.ts` checks the editor and
 transcript UI using isolated browser fixtures, including a narrow viewport.
+
+### Written task conversations
+
+Apply migrations with `pnpm db:migrate`, then choose **Write** on a task's practice
+page (or add `mode=write` to its URL). The session URL retains `sessionId` for
+refresh recovery. The API uses `OPENAI_TEXT_CONVERSATION_MODEL` and the worker
+uses `OPENAI_WRITTEN_EVALUATION_MODEL`, both defaulting to `gpt-5.4-mini`.
+Written feedback is experimental and does not update learner progress. ADR 0031
+records the contracts and follow-up evaluation work.

@@ -24,25 +24,12 @@ import {
   tasks,
   turns,
 } from '@language-learner/database';
-import {
-  and,
-  asc,
-  desc,
-  eq,
-  isNull,
-  or,
-  type ExtractTablesWithRelations,
-} from 'drizzle-orm';
-import type { PgTransaction } from 'drizzle-orm/pg-core';
-import type { PostgresJsQueryResultHKT } from 'drizzle-orm/postgres-js';
+import { and, asc, desc, eq, isNull, or } from 'drizzle-orm';
 
-type DatabaseSchema = typeof import('@language-learner/database');
-type Transaction = PgTransaction<
-  PostgresJsQueryResultHKT,
-  DatabaseSchema,
-  ExtractTablesWithRelations<DatabaseSchema>
->;
-type Executor = Database | Transaction;
+export type SessionTransaction = Parameters<
+  Parameters<Database['transaction']>[0]
+>[0];
+type Executor = Database | SessionTransaction;
 type EvaluationStrategyKey =
   | 'transcript_first_v1'
   | 'realtime_audio_v1'
@@ -246,6 +233,7 @@ export class Phase1Repository {
           ownerUserId: session.ownerUserId,
           taskId: session.task.id,
           taskSnapshot: session.task,
+          conversationMode: session.conversationMode ?? 'speech',
           status: session.status,
           version: session.version,
           idempotencyKey,
@@ -268,6 +256,15 @@ export class Phase1Repository {
       if (!existing) {
         throw new DomainError('conflict', 'Session could not be created');
       }
+      if (
+        existing.snapshot.task.id !== session.task.id ||
+        existing.snapshot.conversationMode !==
+          (session.conversationMode ?? 'speech')
+      )
+        throw new DomainError(
+          'conflict',
+          'Idempotency key was used for another task or conversation mode',
+        );
       return existing;
     });
   }
@@ -289,6 +286,7 @@ export class Phase1Repository {
       .select({
         id: sessions.id,
         taskSnapshot: sessions.taskSnapshot,
+        conversationMode: sessions.conversationMode,
         status: sessions.status,
         taskOutcome: sessions.outcome,
         startedAt: sessions.startedAt,
@@ -309,7 +307,10 @@ export class Phase1Repository {
   async mutateOwnedSession<T>(
     externalSubject: string,
     sessionId: string,
-    operation: (session: Session) => T,
+    operation: (
+      session: Session,
+      transaction: SessionTransaction,
+    ) => T | Promise<T>,
     options: { enqueueEvaluation?: boolean } = {},
   ): Promise<T> {
     return this.connection.database.transaction(async (transaction) => {
@@ -320,7 +321,7 @@ export class Phase1Repository {
         true,
       );
       const before = session.snapshot;
-      const result = operation(session);
+      const result = await operation(session, transaction);
       const after = session.snapshot;
       if (after.version === before.version) return result;
 
@@ -381,7 +382,10 @@ export class Phase1Repository {
       }
 
       if (options.enqueueEvaluation && after.status === 'awaiting_evaluation') {
-        const strategyKey = this.defaultEvaluationStrategy;
+        const strategyKey =
+          after.conversationMode === 'text'
+            ? 'written_text_v1'
+            : this.defaultEvaluationStrategy;
         const policy = evaluationPolicy(
           strategyKey === 'hybrid_audio_text_v1'
             ? 'communication_first_v1'
@@ -514,7 +518,11 @@ export class Phase1Repository {
       .select()
       .from(turns)
       .where(eq(turns.sessionId, row.id))
-      .orderBy(asc(turns.startedAtMs), asc(turns.createdAt));
+      .orderBy(
+        asc(turns.sequence),
+        asc(turns.startedAtMs),
+        asc(turns.createdAt),
+      );
     const persistedEvents = await executor
       .select()
       .from(sessionEvents)
@@ -522,6 +530,7 @@ export class Phase1Repository {
       .orderBy(asc(sessionEvents.createdAt));
     const mappedTurns: Turn[] = persistedTurns.map((turn) => ({
       id: turn.id,
+      sequence: turn.sequence,
       speaker: turn.speaker,
       startedAtMs: turn.startedAtMs,
       endedAtMs: turn.endedAtMs,
@@ -546,6 +555,7 @@ export class Phase1Repository {
       learnerId: row.learnerId,
       ownerUserId: row.ownerUserId,
       task: row.taskSnapshot as TaskSnapshot,
+      conversationMode: row.conversationMode,
       status: row.status,
       version: row.version,
       startedAt: row.startedAt,

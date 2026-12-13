@@ -1,3 +1,5 @@
+import { OpenAIWrittenEvaluationProvider } from './written-evaluation.provider.js';
+import { WrittenTextEvaluationStrategy } from '@language-learner/backend';
 import { createHash, randomUUID } from 'node:crypto';
 import { OpenAISimpleEvaluationProvider } from './simple-evaluation.provider.js';
 import {
@@ -25,8 +27,15 @@ import { OpenAIRealtimeOpportunityDiscoveryProvider } from './openai-realtime-ev
 export function createEvaluationStrategy(
   config: WorkerConfig,
   connection: DatabaseConnection,
-  strategyKey: WorkerConfig['EVALUATION_STRATEGY'] = config.EVALUATION_STRATEGY,
+  strategyKey:
+    | WorkerConfig['EVALUATION_STRATEGY']
+    | 'written_text_v1' = config.EVALUATION_STRATEGY,
 ): SessionEvaluationStrategy {
+  if (strategyKey === 'written_text_v1')
+    return new WrittenTextEvaluationStrategy(
+      new OpenAIWrittenEvaluationProvider(config),
+      randomUUID,
+    );
   const audioEvidence = new S3EvaluationAudioEvidenceProvider(
     connection,
     config,

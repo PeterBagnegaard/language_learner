@@ -56,6 +56,11 @@ const {
   keywordsResponseSchema,
 } = await import('@language-learner/backend');
 
+const {
+  textStartInputSchema,
+  textMessageInputSchema,
+  textStateResponseSchema,
+} = await import('../text-conversation/text-conversation.controller.js');
 const registry = new OpenAPIRegistry();
 const schemas = {
   learnerInput: registry.register('LearnerInput', learnerInputSchema),
@@ -157,6 +162,52 @@ const taskIdParameters = z.strictObject({
 });
 const secured = [{ [bearerAuth.name]: [] }];
 
+for (const route of [
+  {
+    method: 'get' as const,
+    suffix: '',
+    operationId: 'getTextConversation',
+    input: null,
+    output: textStateResponseSchema,
+  },
+  {
+    method: 'post' as const,
+    suffix: '/start',
+    operationId: 'startTextConversation',
+    input: textStartInputSchema,
+    output: schemas.session,
+  },
+  {
+    method: 'post' as const,
+    suffix: '/messages',
+    operationId: 'sendTextMessage',
+    input: textMessageInputSchema,
+    output: schemas.session,
+  },
+])
+  registry.registerPath({
+    method: route.method,
+    path: `/v1/sessions/{sessionId}/text${route.suffix}`,
+    operationId: route.operationId,
+    summary: route.operationId,
+    security: secured,
+    request: {
+      params: sessionIdParameters,
+      ...(route.input ? { body: { content: json(route.input) } } : {}),
+    },
+    responses: {
+      [route.method === 'post' ? 201 : 200]: {
+        description: 'Written conversation',
+        content: json(route.output),
+      },
+      400: errorResponse('Invalid message'),
+      401: errorResponse('Authentication required'),
+      404: errorResponse('Session not found'),
+      409: errorResponse('Conversation changed or reply pending'),
+      503: errorResponse('Tutor unavailable'),
+    },
+  });
+
 registry.registerPath({
   method: 'post',
   path: '/v1/task-keywords/generate',
@@ -195,8 +246,7 @@ registry.registerPath({
   method: 'post',
   path: '/v1/tasks/{taskId}/keywords',
   operationId: 'addTaskKeywords',
-  summary:
-    'Generate missing task keywords or translate one supplied meaning',
+  summary: 'Generate missing task keywords or translate one supplied meaning',
   security: secured,
   request: {
     params: taskIdParameters,

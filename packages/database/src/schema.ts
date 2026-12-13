@@ -227,6 +227,10 @@ export const sessions = pgTable(
       .notNull()
       .references(() => tasks.id, { onDelete: 'restrict' }),
     taskSnapshot: jsonb('task_snapshot').notNull(),
+    conversationMode: text('conversation_mode')
+      .$type<'speech' | 'text'>()
+      .notNull()
+      .default('speech'),
     status: sessionStatus('status').notNull().default('created'),
     version: integer('version').notNull().default(1),
     idempotencyKey: text('idempotency_key'),
@@ -238,6 +242,10 @@ export const sessions = pgTable(
       .defaultNow(),
   },
   (table) => [
+    check(
+      'sessions_conversation_mode_valid',
+      sql`${table.conversationMode} IN ('speech', 'text')`,
+    ),
     check('sessions_version_positive', sql`${table.version} > 0`),
     uniqueIndex('sessions_owner_idempotency_uq')
       .on(table.ownerUserId, table.idempotencyKey)
@@ -256,6 +264,7 @@ export const turns = pgTable(
     startedAtMs: integer('started_at_ms').notNull(),
     endedAtMs: integer('ended_at_ms').notNull(),
     detectedLanguage: text('detected_language'),
+    sequence: integer('sequence'),
     liveTranscript: text('live_transcript').notNull(),
     evaluationTranscript: text('evaluation_transcript'),
     audioReferenceId: uuid('audio_reference_id'),
@@ -269,6 +278,9 @@ export const turns = pgTable(
       'turns_timing_valid',
       sql`${table.startedAtMs} >= 0 AND ${table.endedAtMs} >= ${table.startedAtMs}`,
     ),
+    uniqueIndex('turns_session_sequence_uq')
+      .on(table.sessionId, table.sequence)
+      .where(sql`${table.sequence} IS NOT NULL`),
     uniqueIndex('turns_session_id_uq').on(table.sessionId, table.id),
   ],
 );
@@ -646,7 +658,7 @@ export const evaluationTranscriptSegments = pgTable(
     ),
     check(
       'evaluation_transcript_source_valid',
-      sql`${table.source} IN ('audio_transcription', 'live_fallback', 'golden')`,
+      sql`${table.source} IN ('audio_transcription', 'live_fallback', 'golden', 'written_text')`,
     ),
     uniqueIndex('evaluation_transcript_segment_uq').on(
       table.evaluationId,
@@ -890,6 +902,32 @@ export const dictionaryEntries = pgTable(
     index('dictionary_entries_learner_language_idx').on(
       table.learnerId,
       table.language,
+    ),
+  ],
+);
+
+export const textConversationRequests = pgTable(
+  'text_conversation_requests',
+  {
+    sessionId: uuid('session_id')
+      .notNull()
+      .references(() => sessions.id, { onDelete: 'cascade' }),
+    requestId: uuid('request_id').notNull(),
+    text: text('message_text'),
+    learnerTurnId: uuid('learner_turn_id'),
+    status: text('status')
+      .$type<'pending' | 'completed' | 'failed'>()
+      .notNull(),
+    claimToken: uuid('claim_token').notNull(),
+    leaseUntil: timestamp('lease_until', { withTimezone: true }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('text_requests_identity_uq').on(
+      table.sessionId,
+      table.requestId,
     ),
   ],
 );

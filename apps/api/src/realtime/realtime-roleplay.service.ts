@@ -22,6 +22,11 @@ export class RealtimeRoleplayService {
 
   async createConnection(externalSubject: string, sessionId: string) {
     const session = await this.phase1.getSession(externalSubject, sessionId);
+    if (session.conversationMode === 'text')
+      throw new DomainError(
+        'invalid_command',
+        'Written sessions use the text conversation endpoint',
+      );
     if (session.status !== 'created' && session.status !== 'active') {
       throw new DomainError(
         'invalid_state',
@@ -68,6 +73,11 @@ export class RealtimeRoleplayService {
       externalSubject,
       sessionId,
       (session) => {
+        if (session.snapshot.conversationMode === 'text')
+          throw new DomainError(
+            'invalid_command',
+            'Written sessions use the text conversation endpoint',
+          );
         const latestLearnerTurn = [...session.snapshot.turns]
           .reverse()
           .find(({ speaker }) => speaker === 'learner');

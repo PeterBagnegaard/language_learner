@@ -1,6 +1,7 @@
 import {
   evaluationRunStatuses,
   simpleFindingSchema,
+  writtenFindingSchema,
   observationTypes,
   proposalDispositions,
   uncertaintyReasons,
@@ -20,7 +21,12 @@ export const evaluationTranscriptSegmentResponseSchema = z.strictObject({
   endMs: z.number().int().nonnegative(),
   text: z.string(),
   confidence: z.number().min(0).max(1).nullable(),
-  source: z.enum(['audio_transcription', 'live_fallback', 'golden']),
+  source: z.enum([
+    'audio_transcription',
+    'live_fallback',
+    'golden',
+    'written_text',
+  ]),
 });
 
 export const evaluationProposalResponseSchema = z.strictObject({
@@ -96,6 +102,7 @@ export const evaluationRunResponseSchema = z.strictObject({
   proposals: z.array(evaluationProposalResponseSchema),
   observations: z.array(learningObservationResponseSchema),
   simpleFindings: z.array(simpleFindingSchema).default([]),
+  writtenFindings: z.array(writtenFindingSchema).default([]),
   stageTraces: z.array(
     z.strictObject({
       stage: z.enum(evaluationStageKeys),
@@ -150,6 +157,7 @@ export const evaluationRerunInputSchema = z.strictObject({
       'realtime_audio_v1',
       'hybrid_audio_text_v1',
       'simple_audio_text_v1',
+      'written_text_v1',
     ])
     .default('transcript_first_v1'),
   policyKey: z.enum(evaluationPolicyKeys).default('balanced_v1'),

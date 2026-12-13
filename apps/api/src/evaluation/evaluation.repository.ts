@@ -1,6 +1,8 @@
 import {
   DomainError,
   simpleFindingSchema,
+  writtenFindingSchema,
+  validateEvaluationMode,
   evaluationPolicy,
   evaluationRunOptionsSchema,
   evaluationRerunStatus,
@@ -220,6 +222,9 @@ export class EvaluationQueryRepository {
         policySnapshot: run.policySnapshot,
         promptOverlay: run.promptOverlay,
         providerMetadata: run.providerMetadata,
+        writtenFindings: z
+          .array(writtenFindingSchema)
+          .parse(run.providerMetadata.writtenFindings ?? []),
         simpleFindings: z
           .array(simpleFindingSchema)
           .parse(run.providerMetadata.simpleFindings ?? []),
@@ -235,7 +240,14 @@ export class EvaluationQueryRepository {
         humanReviewNote: run.humanReviewNote,
         humanReviewedAt: run.humanReviewedAt?.toISOString() ?? null,
         createdAt: run.createdAt.toISOString(),
-        transcript: transcript.map((segment) => ({
+        transcript: (run.strategyKey === 'written_text_v1'
+          ? transcript.sort(
+              (a, b) =>
+                Number(a.providerMetadata.sequence ?? 0) -
+                Number(b.providerMetadata.sequence ?? 0),
+            )
+          : transcript
+        ).map((segment) => ({
           id: segment.id,
           providerSegmentId: segment.providerSegmentId,
           turnId: segment.turnId,
@@ -247,7 +259,8 @@ export class EvaluationQueryRepository {
           source: segment.source as
             | 'audio_transcription'
             | 'live_fallback'
-            | 'golden',
+            | 'golden'
+            | 'written_text',
         })),
         proposals: proposals.flatMap((proposal) =>
           proposal.classification === null
@@ -462,7 +475,8 @@ export class EvaluationQueryRepository {
         | 'transcript_first_v1'
         | 'realtime_audio_v1'
         | 'hybrid_audio_text_v1'
-        | 'simple_audio_text_v1';
+        | 'simple_audio_text_v1'
+        | 'written_text_v1';
       policyKey: 'balanced_v1' | 'communication_first_v1';
       promptOverlay: string | null;
       transcriptOverride: EvaluationRunOptions['transcriptOverride'];
@@ -498,7 +512,11 @@ export class EvaluationQueryRepository {
           'Simple evaluation uses fixed error-only prompts',
         );
       const [session] = await transaction
-        .select({ status: sessions.status, version: sessions.version })
+        .select({
+          status: sessions.status,
+          version: sessions.version,
+          conversationMode: sessions.conversationMode,
+        })
         .from(sessions)
         .innerJoin(appUsers, eq(appUsers.id, sessions.ownerUserId))
         .where(
@@ -510,6 +528,19 @@ export class EvaluationQueryRepository {
         .limit(1)
         .for('update');
       if (!session) throw new DomainError('not_found', 'Session not found');
+      try {
+        validateEvaluationMode(session.conversationMode, options.strategyKey);
+      } catch {
+        throw new DomainError(
+          'invalid_command',
+          'Evaluation strategy does not match conversation mode',
+        );
+      }
+      if (options.strategyKey === 'written_text_v1' && options.promptOverlay)
+        throw new DomainError(
+          'invalid_command',
+          'Written evaluation uses fixed prompts',
+        );
       const [latest] = await transaction
         .select({ version: evaluations.version })
         .from(evaluations)

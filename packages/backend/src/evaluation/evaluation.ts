@@ -1,4 +1,8 @@
 import { z } from 'zod';
+import {
+  writtenFindingSchema,
+  validateWrittenFindings,
+} from './written-evaluation.js';
 import { contributionEvidenceWindows } from './evidence-window.js';
 import {
   simpleFindingSchema,
@@ -67,7 +71,12 @@ export const transcriptSegmentSchema = z.strictObject({
   endMs: z.number().int().nonnegative(),
   text: z.string().max(20_000),
   confidence: z.number().min(0).max(1).nullable(),
-  source: z.enum(['audio_transcription', 'live_fallback', 'golden']),
+  source: z.enum([
+    'audio_transcription',
+    'live_fallback',
+    'golden',
+    'written_text',
+  ]),
   providerMetadata: z.record(z.string(), z.unknown()).default({}),
 });
 export type TranscriptSegment = z.infer<typeof transcriptSegmentSchema>;
@@ -178,6 +187,7 @@ export const evaluationStrategyResultSchema = z.strictObject({
   proposals: z.array(evaluationProposalSchema).max(100),
   audioVerifications: z.array(audioVerificationResultSchema).max(100),
   simpleFindings: z.array(simpleFindingSchema).optional(),
+  writtenFindings: z.array(writtenFindingSchema).max(4).optional(),
   providerMetadata: z.record(z.string(), z.unknown()).default({}),
 });
 export type EvaluationStrategyResult = z.infer<
@@ -193,6 +203,7 @@ export type EvaluationAudioSource = {
 };
 
 export type EvaluationTurn = {
+  sequence?: number | null;
   id: string;
   speaker: 'learner' | 'tutor';
   startedAtMs: number;
@@ -204,6 +215,7 @@ export type EvaluationTurn = {
 };
 
 export type SessionEvaluationInput = {
+  conversationMode?: 'speech' | 'text';
   sessionId: string;
   learner: LearnerProfile;
   task: TaskSnapshot;
@@ -265,6 +277,7 @@ export type AdjudicatedEvaluation = {
   proposals: readonly AdjudicatedProposal[];
   observations: readonly LearningObservationDraft[];
   simpleFindings?: readonly SimpleFinding[];
+  writtenFindings?: readonly import('./written-evaluation.js').WrittenFinding[];
 };
 
 const importanceScore = { low: 1, medium: 2, high: 3 } as const;
@@ -275,6 +288,42 @@ export function adjudicateEvaluation(
   policyKey: EvaluationPolicyKey = 'balanced_v1',
 ): AdjudicatedEvaluation {
   const result = evaluationStrategyResultSchema.parse(rawResult);
+  if (result.writtenFindings !== undefined) {
+    if (
+      input.conversationMode !== 'text' ||
+      result.proposals.length ||
+      result.audioVerifications.length ||
+      result.simpleFindings !== undefined
+    )
+      throw new Error(
+        'Written findings require a written session and cannot mix with speech findings',
+      );
+    validateWrittenFindings(result.writtenFindings, input.turns);
+    if (
+      new Set(result.writtenFindings.map((f) => f.id)).size !==
+      result.writtenFindings.length
+    )
+      throw new Error('Duplicate written finding ID');
+    if (
+      result.transcript.segments.length !== input.turns.length ||
+      result.transcript.segments.some(
+        (s, i) =>
+          s.source !== 'written_text' ||
+          s.turnId !== input.turns[i]?.id ||
+          s.speaker !== input.turns[i]?.speaker ||
+          s.text !== input.turns[i]?.liveTranscript,
+      )
+    )
+      throw new Error('Written transcript must preserve original messages');
+    return {
+      transcript: result.transcript,
+      proposals: [],
+      observations: [],
+      writtenFindings: result.writtenFindings,
+    };
+  }
+  if (input.conversationMode === 'text')
+    throw new Error('Written sessions require written findings');
   if (result.simpleFindings !== undefined) {
     if (result.proposals.length || result.audioVerifications.length)
       throw new Error(

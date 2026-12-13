@@ -57,6 +57,16 @@ export class EvaluationJobService {
                       .discoveryConfigurationHash,
                 },
           evidenceIdentity: {
+            ...(claim.input.conversationMode === 'text'
+              ? {
+                  conversationMode: 'text',
+                  messages: claim.input.turns.map((t) => ({
+                    id: t.id,
+                    text: t.liveTranscript,
+                    sequence: t.sequence,
+                  })),
+                }
+              : {}),
             sessionId: claim.input.sessionId,
             turns: claim.input.turns.map((turn) => ({
               id: turn.id,
@@ -102,7 +112,10 @@ export class EvaluationJobService {
         claim.input,
         claim.options.policyKey,
       );
-      if (evaluation.simpleFindings === undefined) {
+      if (
+        evaluation.simpleFindings === undefined &&
+        evaluation.writtenFindings === undefined
+      ) {
         await this.repository.recordTrace(
           claim.evaluationId,
           claim.claimToken,

@@ -161,13 +161,13 @@ describeDatabase('Phase 1 HTTP and PostgreSQL integration', () => {
       ).statusCode,
     ).toBe(201);
 
-    for (const [index, criterion] of orderIceCreamEnDe.criteria.entries()) {
+    for (const index of orderIceCreamEnDe.criteria.keys()) {
       const event = {
         clientEventId: `40000000-0000-4000-8000-00000000000${index}`,
         providerCallId: `provider-call-${index}`,
         name: 'mark_task_criterion_complete',
         arguments: {
-          criterionId: criterion.id,
+          criterionNumber: index + 1,
           confidence: 0.9,
         },
       };

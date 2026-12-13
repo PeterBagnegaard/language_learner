@@ -3672,3 +3672,56 @@ button.timeline-marker {
     grid-template-columns: 1fr;
   }
 }
+
+.practice-mode {
+  border: 0;
+  padding: 0;
+  margin: 1.25rem 0;
+}
+.practice-mode legend {
+  margin-bottom: 0.5rem;
+  font-weight: 600;
+}
+.practice-mode button {
+  min-width: 6rem;
+}
+.practice-mode button[aria-pressed='true'] {
+  box-shadow: 0 0 0 2px currentColor;
+}
+.written-composer {
+  display: grid;
+  gap: 0.65rem;
+  margin-top: 1.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border, #ddd);
+}
+.written-composer textarea {
+  box-sizing: border-box;
+  width: 100%;
+  resize: vertical;
+  font: inherit;
+  padding: 0.8rem;
+  border: 1px solid var(--border, #ccc);
+  border-radius: 0.75rem;
+}
+.written-composer .controls {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.written-message {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.written-findings blockquote,
+.learning-note blockquote {
+  margin: 0.75rem 0;
+  padding-left: 0.75rem;
+  border-left: 3px solid currentColor;
+  white-space: pre-wrap;
+}
+.written-findings .learning-note > button {
+  float: right;
+  margin-left: 0.75rem;
+}

@@ -31,7 +31,8 @@ export class EvaluationService {
         | 'transcript_first_v1'
         | 'realtime_audio_v1'
         | 'hybrid_audio_text_v1'
-        | 'simple_audio_text_v1';
+        | 'simple_audio_text_v1'
+        | 'written_text_v1';
       policyKey: 'balanced_v1' | 'communication_first_v1';
       promptOverlay: string | null;
       transcriptOverride: import('@language-learner/backend').EvaluationRunOptions['transcriptOverride'];
@@ -119,8 +120,12 @@ export class EvaluationService {
     );
     const answer = await this.tutorProvider.answer(
       {
-        primaryLanguage: learner.primaryLanguage,
-        targetLanguage: learner.targetLanguage,
+        primaryLanguage: session.task.primaryLanguage,
+        targetLanguage: session.task.targetLanguage,
+        conversationMode: session.conversationMode ?? 'speech',
+        writtenFindings: evaluation.writtenFindings.filter(
+          (f) => f.turnId === selectedSegment.turnId,
+        ),
         approximateLevel: learner.approximateLevel,
         task: {
           title: session.task.title,

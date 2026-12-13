@@ -20,3 +20,7 @@ export * from './evaluation/simple-evaluation.js';
 export * from './evaluation/simple-evaluation-strategy.js';
 
 export * from './task/task-keywords.js';
+
+export * from './conversation/text-conversation.js';
+export * from './evaluation/written-evaluation.js';
+export * from './evaluation/written-evaluation-strategy.js';

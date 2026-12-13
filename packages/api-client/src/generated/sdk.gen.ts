@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { ActivateSessionData, ActivateSessionErrors, ActivateSessionResponses, AddSessionTurnData, AddSessionTurnErrors, AddSessionTurnResponses, AddTaskKeywordsData, AddTaskKeywordsErrors, AddTaskKeywordsResponses, AskEvaluationTutorData, AskEvaluationTutorErrors, AskEvaluationTutorResponses, CreateDictionaryEntryData, CreateDictionaryEntryErrors, CreateDictionaryEntryResponses, CreateMediaUploadData, CreateMediaUploadErrors, CreateMediaUploadResponses, CreateRealtimeConnectionData, CreateRealtimeConnectionErrors, CreateRealtimeConnectionResponses, CreateSessionData, CreateSessionErrors, CreateSessionResponses, CreateTaskData, CreateTaskErrors, CreateTaskResponses, DeleteDictionaryEntryData, DeleteDictionaryEntryErrors, DeleteDictionaryEntryResponses, EndSessionData, EndSessionErrors, EndSessionResponses, FinalizeMediaUploadData, FinalizeMediaUploadErrors, FinalizeMediaUploadResponses, GenerateTaskKeywordsData, GenerateTaskKeywordsErrors, GenerateTaskKeywordsResponses, GetHealthData, GetHealthResponses, GetLearnerProfileData, GetLearnerProfileErrors, GetLearnerProfileResponses, GetMediaPlaybackData, GetMediaPlaybackErrors, GetMediaPlaybackResponses, GetSessionData, GetSessionErrors, GetSessionEvaluationData, GetSessionEvaluationErrors, GetSessionEvaluationResponses, GetSessionResponses, GetTaskData, GetTaskErrors, GetTaskKeywordsData, GetTaskKeywordsErrors, GetTaskKeywordsResponses, GetTaskResponses, IngestSessionEventData, IngestSessionEventErrors, IngestSessionEventResponses, ListDictionaryData, ListDictionaryErrors, ListDictionaryResponses, ListEvaluationPoliciesData, ListEvaluationPoliciesErrors, ListEvaluationPoliciesResponses, ListSessionEvaluationVersionsData, ListSessionEvaluationVersionsErrors, ListSessionEvaluationVersionsResponses, ListSessionEventsData, ListSessionEventsErrors, ListSessionEventsResponses, ListSessionMediaData, ListSessionMediaErrors, ListSessionMediaResponses, ListSessionsData, ListSessionsErrors, ListSessionsResponses, ListSessionTurnsData, ListSessionTurnsErrors, ListSessionTurnsResponses, ListTasksData, ListTasksErrors, ListTasksResponses, MatchDictionaryTextData, MatchDictionaryTextErrors, MatchDictionaryTextResponses, PreviewDictionaryPatternData, PreviewDictionaryPatternErrors, PreviewDictionaryPatternResponses, RerunSessionEvaluationData, RerunSessionEvaluationErrors, RerunSessionEvaluationResponses, SaveEvaluationFeedbackData, SaveEvaluationFeedbackErrors, SaveEvaluationFeedbackResponses, SetEvaluationHumanReviewData, SetEvaluationHumanReviewErrors, SetEvaluationHumanReviewResponses, SubmitRealtimeToolCallData, SubmitRealtimeToolCallErrors, SubmitRealtimeToolCallResponses, UpdateDictionaryEntryData, UpdateDictionaryEntryErrors, UpdateDictionaryEntryResponses, UpdateLearnerProfileData, UpdateLearnerProfileErrors, UpdateLearnerProfileResponses, UpdateTaskData, UpdateTaskErrors, UpdateTaskResponses } from './types.gen';
+import type { ActivateSessionData, ActivateSessionErrors, ActivateSessionResponses, AddSessionTurnData, AddSessionTurnErrors, AddSessionTurnResponses, AddTaskKeywordsData, AddTaskKeywordsErrors, AddTaskKeywordsResponses, AskEvaluationTutorData, AskEvaluationTutorErrors, AskEvaluationTutorResponses, CreateDictionaryEntryData, CreateDictionaryEntryErrors, CreateDictionaryEntryResponses, CreateMediaUploadData, CreateMediaUploadErrors, CreateMediaUploadResponses, CreateRealtimeConnectionData, CreateRealtimeConnectionErrors, CreateRealtimeConnectionResponses, CreateSessionData, CreateSessionErrors, CreateSessionResponses, CreateTaskData, CreateTaskErrors, CreateTaskResponses, DeleteDictionaryEntryData, DeleteDictionaryEntryErrors, DeleteDictionaryEntryResponses, EndSessionData, EndSessionErrors, EndSessionResponses, FinalizeMediaUploadData, FinalizeMediaUploadErrors, FinalizeMediaUploadResponses, GenerateTaskKeywordsData, GenerateTaskKeywordsErrors, GenerateTaskKeywordsResponses, GetHealthData, GetHealthResponses, GetLearnerProfileData, GetLearnerProfileErrors, GetLearnerProfileResponses, GetMediaPlaybackData, GetMediaPlaybackErrors, GetMediaPlaybackResponses, GetSessionData, GetSessionErrors, GetSessionEvaluationData, GetSessionEvaluationErrors, GetSessionEvaluationResponses, GetSessionResponses, GetTaskData, GetTaskErrors, GetTaskKeywordsData, GetTaskKeywordsErrors, GetTaskKeywordsResponses, GetTaskResponses, GetTextConversationData, GetTextConversationErrors, GetTextConversationResponses, IngestSessionEventData, IngestSessionEventErrors, IngestSessionEventResponses, ListDictionaryData, ListDictionaryErrors, ListDictionaryResponses, ListEvaluationPoliciesData, ListEvaluationPoliciesErrors, ListEvaluationPoliciesResponses, ListSessionEvaluationVersionsData, ListSessionEvaluationVersionsErrors, ListSessionEvaluationVersionsResponses, ListSessionEventsData, ListSessionEventsErrors, ListSessionEventsResponses, ListSessionMediaData, ListSessionMediaErrors, ListSessionMediaResponses, ListSessionsData, ListSessionsErrors, ListSessionsResponses, ListSessionTurnsData, ListSessionTurnsErrors, ListSessionTurnsResponses, ListTasksData, ListTasksErrors, ListTasksResponses, MatchDictionaryTextData, MatchDictionaryTextErrors, MatchDictionaryTextResponses, PreviewDictionaryPatternData, PreviewDictionaryPatternErrors, PreviewDictionaryPatternResponses, RerunSessionEvaluationData, RerunSessionEvaluationErrors, RerunSessionEvaluationResponses, SaveEvaluationFeedbackData, SaveEvaluationFeedbackErrors, SaveEvaluationFeedbackResponses, SendTextMessageData, SendTextMessageErrors, SendTextMessageResponses, SetEvaluationHumanReviewData, SetEvaluationHumanReviewErrors, SetEvaluationHumanReviewResponses, StartTextConversationData, StartTextConversationErrors, StartTextConversationResponses, SubmitRealtimeToolCallData, SubmitRealtimeToolCallErrors, SubmitRealtimeToolCallResponses, UpdateDictionaryEntryData, UpdateDictionaryEntryErrors, UpdateDictionaryEntryResponses, UpdateLearnerProfileData, UpdateLearnerProfileErrors, UpdateLearnerProfileResponses, UpdateTaskData, UpdateTaskErrors, UpdateTaskResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -17,6 +17,41 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
      */
     meta?: keyof ClientMeta extends never ? Record<string, unknown> : ClientMeta;
 };
+
+/**
+ * getTextConversation
+ */
+export const getTextConversation = <ThrowOnError extends boolean = false>(options: Options<GetTextConversationData, ThrowOnError>): RequestResult<GetTextConversationResponses, GetTextConversationErrors, ThrowOnError> => (options.client ?? client).get<GetTextConversationResponses, GetTextConversationErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/sessions/{sessionId}/text',
+    ...options
+});
+
+/**
+ * startTextConversation
+ */
+export const startTextConversation = <ThrowOnError extends boolean = false>(options: Options<StartTextConversationData, ThrowOnError>): RequestResult<StartTextConversationResponses, StartTextConversationErrors, ThrowOnError> => (options.client ?? client).post<StartTextConversationResponses, StartTextConversationErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/sessions/{sessionId}/text/start',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * sendTextMessage
+ */
+export const sendTextMessage = <ThrowOnError extends boolean = false>(options: Options<SendTextMessageData, ThrowOnError>): RequestResult<SendTextMessageResponses, SendTextMessageErrors, ThrowOnError> => (options.client ?? client).post<SendTextMessageResponses, SendTextMessageErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/sessions/{sessionId}/text/messages',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
 
 /**
  * Generate optional keywords for a draft task

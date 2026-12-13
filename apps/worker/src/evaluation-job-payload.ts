@@ -11,6 +11,7 @@ const schema = z.strictObject({
       'realtime_audio_v1',
       'hybrid_audio_text_v1',
       'simple_audio_text_v1',
+      'written_text_v1',
     ])
     .default('transcript_first_v1'),
   purpose: z.enum(['learner', 'diagnostic']).default('learner'),

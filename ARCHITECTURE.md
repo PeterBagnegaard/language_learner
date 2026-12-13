@@ -1322,3 +1322,29 @@ update the task for future sessions. Authenticated, locked task-row merges
 preserve concurrent additions without changing session lifecycle state. Clients
 render the list and reuse dictionary saving; they do not generate translations
 themselves. See ADR 0029.
+
+
+## 28. Written Conversations
+
+A session has conversationMode speech or text; historical sessions default to
+speech. Tasks and deterministic outcome rules are shared. Text start and message
+commands are authenticated HTTP operations with backend-owned persisted history,
+roleplay policy, provider orchestration, and event validation. The client sends
+only the new learner message. Speech evidence, Realtime, and media entrypoints
+reject text sessions.
+
+Ordered text turns retain original messages and have no audio references. Text
+receipt timestamps are compatibility metadata, not spoken-duration evidence.
+Durable per-session request IDs, session locking, and claim leases serialize
+messages and make retries idempotent. Provider calls occur outside transactions;
+reply, task events, request completion, session end, and evaluation outbox commit
+atomically. Late replies cannot overwrite another attempt or an ended session.
+
+The written_text_v1 strategy uses original messages and one bounded structured
+analysis call with a bounded retry on failure. Exact learner quotations and turn
+ownership are validated before storing a separate writtenFindings artifact.
+The written_text transcript source preserves original evidence without audio
+transcription. Evaluation versions, publication isolation, traces, and the review
+tutor remain shared. Written findings are publication eligible for learner runs
+and measurement ineligible. Clients render backend findings without performing
+linguistic judgment. See ADR 0031.

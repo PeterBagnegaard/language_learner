@@ -475,6 +475,14 @@
             "type": "string",
             "format": "uuid"
           },
+          "conversationMode": {
+            "type": "string",
+            "enum": [
+              "speech",
+              "text"
+            ],
+            "default": "speech"
+          },
           "learnerId": {
             "type": "string",
             "format": "uuid"
@@ -693,6 +701,13 @@
                   "type": "object",
                   "additionalProperties": {},
                   "default": {}
+                },
+                "sequence": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
                 }
               },
               "required": [
@@ -1226,6 +1241,14 @@
                 "taskTitle": {
                   "type": "string"
                 },
+                "conversationMode": {
+                  "type": "string",
+                  "enum": [
+                    "speech",
+                    "text"
+                  ],
+                  "default": "speech"
+                },
                 "status": {
                   "type": "string",
                   "enum": [
@@ -1407,6 +1430,13 @@
             "type": "object",
             "additionalProperties": {},
             "default": {}
+          },
+          "sequence": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
           }
         },
         "required": [
@@ -2974,7 +3004,8 @@
                       "enum": [
                         "audio_transcription",
                         "live_fallback",
-                        "golden"
+                        "golden",
+                        "written_text"
                       ]
                     }
                   },
@@ -5219,6 +5250,62 @@
                 },
                 "default": []
               },
+              "writtenFindings": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "turnId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "quote": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 4000
+                    },
+                    "explanation": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 2000
+                    },
+                    "suggestedCorrection": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 4000
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "supported",
+                        "uncertain"
+                      ]
+                    },
+                    "reason": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 2000
+                    },
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "turnId",
+                    "quote",
+                    "explanation",
+                    "suggestedCorrection",
+                    "status",
+                    "reason",
+                    "id"
+                  ],
+                  "additionalProperties": false
+                },
+                "default": []
+              },
               "stageTraces": {
                 "type": "array",
                 "items": {
@@ -5396,7 +5483,8 @@
               "transcript_first_v1",
               "realtime_audio_v1",
               "hybrid_audio_text_v1",
-              "simple_audio_text_v1"
+              "simple_audio_text_v1",
+              "written_text_v1"
             ],
             "default": "transcript_first_v1"
           },
@@ -6371,6 +6459,1104 @@
     "parameters": {}
   },
   "paths": {
+    "/v1/sessions/{sessionId}/text": {
+      "get": {
+        "operationId": "getTextConversation",
+        "summary": "getTextConversation",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "sessionId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Written conversation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "session": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "conversationMode": {
+                          "type": "string",
+                          "enum": [
+                            "speech",
+                            "text"
+                          ],
+                          "default": "speech"
+                        },
+                        "learnerId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "ownerUserId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "task": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "version": {
+                              "type": "integer",
+                              "exclusiveMinimum": 0
+                            },
+                            "type": {
+                              "type": "string",
+                              "enum": [
+                                "roleplay"
+                              ]
+                            },
+                            "title": {
+                              "type": "string"
+                            },
+                            "scenario": {
+                              "type": "string"
+                            },
+                            "primaryLanguage": {
+                              "type": "string"
+                            },
+                            "targetLanguage": {
+                              "type": "string"
+                            },
+                            "learnerRole": {
+                              "type": "string"
+                            },
+                            "tutorRole": {
+                              "type": "string"
+                            },
+                            "objective": {
+                              "type": "string"
+                            },
+                            "criteria": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  "key": {
+                                    "type": "string"
+                                  },
+                                  "description": {
+                                    "type": "string"
+                                  },
+                                  "required": {
+                                    "type": "boolean"
+                                  },
+                                  "position": {
+                                    "type": "integer",
+                                    "exclusiveMinimum": 0
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "key",
+                                  "description",
+                                  "required",
+                                  "position"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "keywords": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "target": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300
+                                  },
+                                  "meaning": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300
+                                  }
+                                },
+                                "required": [
+                                  "target",
+                                  "meaning"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "maxItems": 50
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "version",
+                            "type",
+                            "title",
+                            "scenario",
+                            "primaryLanguage",
+                            "targetLanguage",
+                            "learnerRole",
+                            "tutorRole",
+                            "objective",
+                            "criteria"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "created",
+                            "active",
+                            "ending",
+                            "awaiting_evaluation",
+                            "evaluating",
+                            "review_ready",
+                            "completed",
+                            "failed"
+                          ]
+                        },
+                        "version": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0
+                        },
+                        "startedAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "endedAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "taskOutcome": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "completed",
+                            "partially_completed",
+                            "abandoned",
+                            "timed_out",
+                            null
+                          ]
+                        },
+                        "turns": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "speaker": {
+                                "type": "string",
+                                "enum": [
+                                  "learner",
+                                  "tutor"
+                                ]
+                              },
+                              "startedAtMs": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "endedAtMs": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "detectedLanguage": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "maxLength": 35
+                              },
+                              "liveTranscript": {
+                                "type": "string",
+                                "maxLength": 20000
+                              },
+                              "evaluationTranscript": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "maxLength": 20000,
+                                "default": null
+                              },
+                              "audioReferenceId": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "uuid",
+                                "default": null
+                              },
+                              "metadata": {
+                                "type": "object",
+                                "additionalProperties": {},
+                                "default": {}
+                              },
+                              "sequence": {
+                                "type": [
+                                  "integer",
+                                  "null"
+                                ],
+                                "minimum": 0
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "speaker",
+                              "startedAtMs",
+                              "endedAtMs",
+                              "detectedLanguage",
+                              "liveTranscript"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "events": {
+                          "type": "array",
+                          "items": {
+                            "oneOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  "createdAt": {
+                                    "type": "string",
+                                    "format": "date-time"
+                                  },
+                                  "type": {
+                                    "type": "string",
+                                    "enum": [
+                                      "hint_used"
+                                    ]
+                                  },
+                                  "turnId": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "format": "uuid"
+                                  },
+                                  "payload": {
+                                    "type": "object",
+                                    "properties": {
+                                      "hintType": {
+                                        "type": "string",
+                                        "enum": [
+                                          "lexical",
+                                          "translation",
+                                          "grammar",
+                                          "comprehension",
+                                          "pronunciation",
+                                          "sentence_starter"
+                                        ]
+                                      },
+                                      "requestedBy": {
+                                        "type": "string",
+                                        "enum": [
+                                          "learner",
+                                          "tutor"
+                                        ]
+                                      },
+                                      "sourceLanguage": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ],
+                                        "minLength": 2,
+                                        "maxLength": 35,
+                                        "pattern": "^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$",
+                                        "default": null
+                                      },
+                                      "sourceExpression": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ],
+                                        "maxLength": 500,
+                                        "default": null
+                                      },
+                                      "targetLanguage": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ],
+                                        "minLength": 2,
+                                        "maxLength": 35,
+                                        "pattern": "^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$",
+                                        "default": null
+                                      },
+                                      "targetExpression": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ],
+                                        "maxLength": 500,
+                                        "default": null
+                                      },
+                                      "timestampMs": {
+                                        "type": [
+                                          "integer",
+                                          "null"
+                                        ],
+                                        "minimum": 0,
+                                        "default": null
+                                      }
+                                    },
+                                    "required": [
+                                      "hintType",
+                                      "requestedBy"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "createdAt",
+                                  "type",
+                                  "turnId",
+                                  "payload"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  "createdAt": {
+                                    "type": "string",
+                                    "format": "date-time"
+                                  },
+                                  "type": {
+                                    "type": "string",
+                                    "enum": [
+                                      "learning_candidate"
+                                    ]
+                                  },
+                                  "turnId": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  "payload": {
+                                    "type": "object",
+                                    "properties": {
+                                      "candidateType": {
+                                        "type": "string",
+                                        "enum": [
+                                          "grammar",
+                                          "vocabulary_gap",
+                                          "word_choice",
+                                          "syntax",
+                                          "comprehension",
+                                          "fluency",
+                                          "pronunciation"
+                                        ]
+                                      },
+                                      "observedText": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ],
+                                        "maxLength": 2000,
+                                        "default": null
+                                      },
+                                      "suggestedText": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ],
+                                        "maxLength": 2000,
+                                        "default": null
+                                      },
+                                      "concept": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ],
+                                        "maxLength": 300,
+                                        "default": null
+                                      },
+                                      "confidence": {
+                                        "type": "number",
+                                        "minimum": 0,
+                                        "maximum": 1
+                                      },
+                                      "startTimestampMs": {
+                                        "type": [
+                                          "integer",
+                                          "null"
+                                        ],
+                                        "minimum": 0,
+                                        "default": null
+                                      },
+                                      "endTimestampMs": {
+                                        "type": [
+                                          "integer",
+                                          "null"
+                                        ],
+                                        "minimum": 0,
+                                        "default": null
+                                      },
+                                      "impact": {
+                                        "type": "string",
+                                        "enum": [
+                                          "non_blocking",
+                                          "blocking"
+                                        ],
+                                        "default": "non_blocking"
+                                      }
+                                    },
+                                    "required": [
+                                      "candidateType",
+                                      "confidence"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "createdAt",
+                                  "type",
+                                  "turnId",
+                                  "payload"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  "createdAt": {
+                                    "type": "string",
+                                    "format": "date-time"
+                                  },
+                                  "type": {
+                                    "type": "string",
+                                    "enum": [
+                                      "task_criterion_completed"
+                                    ]
+                                  },
+                                  "turnId": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "format": "uuid"
+                                  },
+                                  "payload": {
+                                    "type": "object",
+                                    "properties": {
+                                      "criterionId": {
+                                        "type": "string",
+                                        "format": "uuid"
+                                      },
+                                      "evidenceTurnIds": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string",
+                                          "format": "uuid"
+                                        },
+                                        "maxItems": 20
+                                      },
+                                      "confidence": {
+                                        "type": "number",
+                                        "minimum": 0,
+                                        "maximum": 1
+                                      }
+                                    },
+                                    "required": [
+                                      "criterionId",
+                                      "evidenceTurnIds",
+                                      "confidence"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "createdAt",
+                                  "type",
+                                  "turnId",
+                                  "payload"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  "createdAt": {
+                                    "type": "string",
+                                    "format": "date-time"
+                                  },
+                                  "type": {
+                                    "type": "string",
+                                    "enum": [
+                                      "user_saved_vocabulary"
+                                    ]
+                                  },
+                                  "turnId": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "format": "uuid"
+                                  },
+                                  "payload": {
+                                    "type": "object",
+                                    "properties": {
+                                      "expression": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 500
+                                      },
+                                      "language": {
+                                        "type": "string",
+                                        "minLength": 2,
+                                        "maxLength": 35,
+                                        "pattern": "^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$"
+                                      },
+                                      "context": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ],
+                                        "maxLength": 2000,
+                                        "default": null
+                                      },
+                                      "reason": {
+                                        "type": "string",
+                                        "enum": [
+                                          "explicit_user_save"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "expression",
+                                      "language",
+                                      "reason"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "createdAt",
+                                  "type",
+                                  "turnId",
+                                  "payload"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  "createdAt": {
+                                    "type": "string",
+                                    "format": "date-time"
+                                  },
+                                  "type": {
+                                    "type": "string",
+                                    "enum": [
+                                      "task_completion_requested"
+                                    ]
+                                  },
+                                  "turnId": {
+                                    "type": "null"
+                                  },
+                                  "payload": {
+                                    "type": "object",
+                                    "properties": {
+                                      "reason": {
+                                        "type": "string",
+                                        "enum": [
+                                          "natural_completion",
+                                          "learner_request",
+                                          "tutor_judgment"
+                                        ]
+                                      },
+                                      "evidenceTurnIds": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string",
+                                          "format": "uuid"
+                                        },
+                                        "maxItems": 20,
+                                        "default": []
+                                      }
+                                    },
+                                    "required": [
+                                      "reason"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "createdAt",
+                                  "type",
+                                  "turnId",
+                                  "payload"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  "createdAt": {
+                                    "type": "string",
+                                    "format": "date-time"
+                                  },
+                                  "type": {
+                                    "type": "string",
+                                    "enum": [
+                                      "language_switch"
+                                    ]
+                                  },
+                                  "turnId": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "format": "uuid"
+                                  },
+                                  "payload": {
+                                    "type": "object",
+                                    "properties": {
+                                      "fromLanguage": {
+                                        "type": "string",
+                                        "minLength": 2,
+                                        "maxLength": 35,
+                                        "pattern": "^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$"
+                                      },
+                                      "toLanguage": {
+                                        "type": "string",
+                                        "minLength": 2,
+                                        "maxLength": 35,
+                                        "pattern": "^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$"
+                                      },
+                                      "reason": {
+                                        "type": "string",
+                                        "enum": [
+                                          "learner_help",
+                                          "learner_choice",
+                                          "tutor_choice",
+                                          "unknown"
+                                        ]
+                                      },
+                                      "timestampMs": {
+                                        "type": [
+                                          "integer",
+                                          "null"
+                                        ],
+                                        "minimum": 0,
+                                        "default": null
+                                      }
+                                    },
+                                    "required": [
+                                      "fromLanguage",
+                                      "toLanguage",
+                                      "reason"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "createdAt",
+                                  "type",
+                                  "turnId",
+                                  "payload"
+                                ],
+                                "additionalProperties": false
+                              }
+                            ]
+                          }
+                        },
+                        "completedCriterionIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "format": "uuid"
+                          }
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "learnerId",
+                        "ownerUserId",
+                        "task",
+                        "status",
+                        "version",
+                        "startedAt",
+                        "endedAt",
+                        "taskOutcome",
+                        "turns",
+                        "events",
+                        "completedCriterionIds"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "pendingRequest": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "requestId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "text": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "retryable": {
+                          "type": "boolean"
+                        },
+                        "retryAfterMs": {
+                          "type": "number",
+                          "minimum": 0
+                        }
+                      },
+                      "required": [
+                        "requestId",
+                        "text",
+                        "retryable",
+                        "retryAfterMs"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "session",
+                    "pendingRequest"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid message",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Session not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conversation changed or reply pending",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Tutor unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sessions/{sessionId}/text/start": {
+      "post": {
+        "operationId": "startTextConversation",
+        "summary": "startTextConversation",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "sessionId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "requestId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "requestId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Written conversation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid message",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Session not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conversation changed or reply pending",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Tutor unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sessions/{sessionId}/text/messages": {
+      "post": {
+        "operationId": "sendTextMessage",
+        "summary": "sendTextMessage",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "sessionId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "requestId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  },
+                  "expectedSessionVersion": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0
+                  }
+                },
+                "required": [
+                  "requestId",
+                  "text",
+                  "expectedSessionVersion"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Written conversation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid message",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Session not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conversation changed or reply pending",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Tutor unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/task-keywords/generate": {
       "post": {
         "operationId": "generateTaskKeywords",
@@ -7150,6 +8336,14 @@
                   "taskId": {
                     "type": "string",
                     "format": "uuid"
+                  },
+                  "conversationMode": {
+                    "type": "string",
+                    "enum": [
+                      "speech",
+                      "text"
+                    ],
+                    "default": "speech"
                   }
                 },
                 "required": [

@@ -163,6 +163,7 @@ export class Phase1Service {
     externalSubject: string,
     taskId: string,
     idempotencyKey: string | null = null,
+    conversationMode: 'speech' | 'text' = 'speech',
   ) {
     const learner = await this.repository.getLearner(externalSubject);
     if (!learner)
@@ -183,6 +184,7 @@ export class Phase1Service {
       learnerId: learner.id,
       ownerUserId: learner.ownerUserId,
       task: snapshotTask(task),
+      conversationMode,
     });
     return (
       await this.repository.insertSession(session.snapshot, idempotencyKey)
@@ -211,6 +213,7 @@ export class Phase1Service {
       externalSubject,
       sessionId,
       (session) => {
+        requireSpeech(session);
         session.activate(new Date());
         return session.snapshot;
       },
@@ -222,6 +225,7 @@ export class Phase1Service {
       externalSubject,
       sessionId,
       (session) => {
+        requireSpeech(session);
         session.addTurn(turn);
         return session.snapshot;
       },
@@ -232,7 +236,10 @@ export class Phase1Service {
     return this.repository.mutateOwnedSession(
       externalSubject,
       sessionId,
-      (session) => session.ingestEvent(event),
+      (session) => {
+        requireSpeech(session);
+        return session.ingestEvent(event);
+      },
     );
   }
 
@@ -251,4 +258,12 @@ export class Phase1Service {
       { enqueueEvaluation: true },
     );
   }
+}
+
+function requireSpeech(session: Session) {
+  if (session.snapshot.conversationMode === 'text')
+    throw new DomainError(
+      'invalid_command',
+      'Use the text conversation endpoints for written sessions',
+    );
 }

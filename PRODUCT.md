@@ -478,7 +478,8 @@ model judgments do not become false mastery signals.
 
 ## 10. Conversation Evidence and Audio
 
-Audio is the underlying source evidence.
+For spoken sessions, audio is the underlying source evidence. For written sessions,
+the exact submitted messages are the original evidence.
 
 The post-session evaluation transcript is the primary working representation for grammar, vocabulary, syntax, and task analysis.
 
@@ -763,3 +764,25 @@ language. Keywords never block starting or completing a conversation. During the
 conversation they appear in an initially collapsed box below completion goals.
 Words use the dictionary selection flow, with their meaning prefilled instead of
 an example sentence. Saving a dictionary entry remains an explicit learner action.
+
+## 18. Written Task Conversations
+
+Before starting an existing task, learners may choose Speak or Write. Speech is
+selected by default; the choice is fixed for that session. Both modes use the
+same roles, required/optional completion goals, helpful phrases, and outcome
+rules. Writing needs no microphone. The tutor answers typed messages in the
+target language, provides brief preferred-language help on request, and leaves
+linguistic correction to post-task review.
+
+Written messages are retained exactly, including spelling and formatting.
+After the conversation, written review links feedback to source messages and
+supports dictionary lookup and the review tutor without audio controls or
+missing-audio warnings. History distinguishes written and spoken conversations.
+A refreshed written practice page restores saved messages and pending replies.
+
+The initial written evaluator returns up to four useful supported or uncertain
+findings from the complete conversation. It assesses written language, ignores
+intentional preferred-language help questions and their quoted examples, and
+does not assess pronunciation, spoken fluency, or typing speed. Uncertainty is
+visible. Initial written findings do not update learner patterns, mastery, or
+scheduled review items. More elaborate evaluation remains future work. See ADR 0031.

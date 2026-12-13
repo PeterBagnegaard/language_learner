@@ -1,5 +1,6 @@
 import {
   adjudicateEvaluation,
+  validateEvaluationMode,
   evaluationPolicy,
   evaluationRunOptionsSchema,
   evaluationStageTraceSchema,
@@ -50,7 +51,8 @@ export type EvaluationJobPayload = {
     | 'transcript_first_v1'
     | 'realtime_audio_v1'
     | 'hybrid_audio_text_v1'
-    | 'simple_audio_text_v1';
+    | 'simple_audio_text_v1'
+    | 'written_text_v1';
   purpose: 'learner' | 'diagnostic';
   policyKey?: EvaluationRunOptions['policyKey'] | undefined;
   promptOverlay?: string | null;
@@ -105,6 +107,7 @@ export class EvaluationRepository {
         .limit(1)
         .for('update');
       if (!session) throw new Error('Evaluation session not found');
+      validateEvaluationMode(session.conversationMode, payload.strategyKey);
       if (
         !['awaiting_evaluation', 'evaluating', 'review_ready'].includes(
           session.status,
@@ -225,7 +228,11 @@ export class EvaluationRepository {
         .select()
         .from(turns)
         .where(eq(turns.sessionId, session.id))
-        .orderBy(asc(turns.startedAtMs), asc(turns.createdAt));
+        .orderBy(
+          asc(turns.sequence),
+          asc(turns.startedAtMs),
+          asc(turns.createdAt),
+        );
       const persistedEvents = await transaction
         .select()
         .from(sessionEvents)
@@ -294,10 +301,16 @@ export class EvaluationRepository {
         }),
         input: {
           sessionId: session.id,
+          ...(session.conversationMode === 'text'
+            ? { conversationMode: 'text' as const }
+            : {}),
           learner: toLearner(learner),
           task: session.taskSnapshot as TaskSnapshot,
           turns: persistedTurns.map((turn) => ({
             id: turn.id,
+            ...(session.conversationMode === 'text'
+              ? { sequence: turn.sequence }
+              : {}),
             speaker: turn.speaker,
             startedAtMs: turn.startedAtMs,
             endedAtMs: turn.endedAtMs,
@@ -604,6 +617,9 @@ export class EvaluationRepository {
             ...run.providerMetadata,
             ...providerMetadata,
             transcript: evaluation.transcript.providerMetadata,
+            ...(evaluation.writtenFindings !== undefined
+              ? { writtenFindings: evaluation.writtenFindings }
+              : {}),
             ...(evaluation.simpleFindings !== undefined
               ? { simpleFindings: evaluation.simpleFindings }
               : {}),

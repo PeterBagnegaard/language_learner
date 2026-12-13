@@ -32,6 +32,8 @@ export type EvaluationTutorContext = {
     endMs: number;
     text: string;
   };
+  writtenFindings?: readonly import('./written-evaluation.js').WrittenFinding[];
+  conversationMode?: 'speech' | 'text';
   simpleFindings?: readonly import('./simple-evaluation.js').SimpleFinding[];
   observations: ReadonlyArray<{
     id: string;

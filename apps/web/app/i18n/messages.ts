@@ -1,4 +1,26 @@
 export const englishMessages = {
+  'written.mode': 'Conversation mode',
+  'written.speak': 'Speak',
+  'written.write': 'Write',
+  'written.task': 'WRITTEN TASK',
+  'written.start': 'Start written conversation',
+  'written.again': 'New written conversation',
+  'written.conversation': 'Conversation',
+  'written.message': 'Your message',
+  'written.placeholder': 'Write your reply…',
+  'written.send': 'Send',
+  'written.keyboard': 'Enter to send · Shift+Enter for a new line',
+  'written.replying': 'The tutor is replying…',
+  'written.unavailable': 'The tutor could not reply. Please try again.',
+  'written.instructions':
+    'Write in the target language. You may briefly ask for help in your preferred language.',
+  'written.feedback': 'Written feedback',
+  'written.uncertain': 'Uncertain',
+  'written.correction': 'Correction',
+  'written.viewMessage': 'View message',
+  'written.reviewInstructions':
+    'Review the written conversation and select a message to ask the tutor about it.',
+
   'app.name': 'Language Learner',
   'app.practice': '{language} practice',
   'common.tryAgain': 'Try again',
@@ -190,6 +212,29 @@ export type MessageKey = keyof typeof englishMessages;
 export type MessageCatalog = Record<MessageKey, string>;
 
 export const germanMessages = {
+  'written.mode': 'Gesprächsmodus',
+  'written.speak': 'Sprechen',
+  'written.write': 'Schreiben',
+  'written.task': 'SCHRIFTLICHE AUFGABE',
+  'written.start': 'Schriftliches Gespräch starten',
+  'written.again': 'Neues schriftliches Gespräch',
+  'written.conversation': 'Gespräch',
+  'written.message': 'Deine Nachricht',
+  'written.placeholder': 'Schreibe deine Antwort…',
+  'written.send': 'Senden',
+  'written.keyboard': 'Enter zum Senden · Umschalt+Enter für eine neue Zeile',
+  'written.replying': 'Der Tutor antwortet…',
+  'written.unavailable':
+    'Der Tutor konnte nicht antworten. Bitte versuche es erneut.',
+  'written.instructions':
+    'Schreibe in der Zielsprache. Du kannst kurz in deiner bevorzugten Sprache um Hilfe bitten.',
+  'written.feedback': 'Schriftliches Feedback',
+  'written.uncertain': 'Unsicher',
+  'written.correction': 'Korrektur',
+  'written.viewMessage': 'Nachricht ansehen',
+  'written.reviewInstructions':
+    'Lies das schriftliche Gespräch und wähle eine Nachricht für eine Frage an den Tutor aus.',
+
   'app.name': 'Language Learner',
   'app.practice': '{language} üben',
   'common.tryAgain': 'Erneut versuchen',
@@ -380,6 +425,28 @@ export const germanMessages = {
 } satisfies MessageCatalog;
 
 export const spanishMessages = {
+  'written.mode': 'Modo de conversación',
+  'written.speak': 'Hablar',
+  'written.write': 'Escribir',
+  'written.task': 'TAREA ESCRITA',
+  'written.start': 'Iniciar conversación escrita',
+  'written.again': 'Nueva conversación escrita',
+  'written.conversation': 'Conversación',
+  'written.message': 'Tu mensaje',
+  'written.placeholder': 'Escribe tu respuesta…',
+  'written.send': 'Enviar',
+  'written.keyboard': 'Intro para enviar · Mayús+Intro para una nueva línea',
+  'written.replying': 'El tutor está respondiendo…',
+  'written.unavailable': 'El tutor no pudo responder. Inténtalo de nuevo.',
+  'written.instructions':
+    'Escribe en el idioma que aprendes. Puedes pedir ayuda brevemente en tu idioma preferido.',
+  'written.feedback': 'Comentarios sobre el texto',
+  'written.uncertain': 'Incierto',
+  'written.correction': 'Corrección',
+  'written.viewMessage': 'Ver mensaje',
+  'written.reviewInstructions':
+    'Revisa la conversación escrita y selecciona un mensaje para preguntarle al tutor.',
+
   'app.name': 'Language Learner',
   'app.practice': 'Práctica de {language}',
   'common.tryAgain': 'Intentar de nuevo',
@@ -568,6 +635,28 @@ export const spanishMessages = {
 } satisfies MessageCatalog;
 
 export const danishMessages = {
+  'written.mode': 'Samtaleform',
+  'written.speak': 'Tal',
+  'written.write': 'Skriv',
+  'written.task': 'SKRIFTLIG OPGAVE',
+  'written.start': 'Start skriftlig samtale',
+  'written.again': 'Ny skriftlig samtale',
+  'written.conversation': 'Samtale',
+  'written.message': 'Din besked',
+  'written.placeholder': 'Skriv dit svar…',
+  'written.send': 'Send',
+  'written.keyboard': 'Enter for at sende · Shift+Enter for en ny linje',
+  'written.replying': 'Tutoren svarer…',
+  'written.unavailable': 'Tutoren kunne ikke svare. Prøv igen.',
+  'written.instructions':
+    'Skriv på målsproget. Du må kort bede om hjælp på dit foretrukne sprog.',
+  'written.feedback': 'Feedback på teksten',
+  'written.uncertain': 'Usikkert',
+  'written.correction': 'Rettelse',
+  'written.viewMessage': 'Se besked',
+  'written.reviewInstructions':
+    'Læs den skriftlige samtale, og vælg en besked for at spørge tutoren om den.',
+
   'app.name': 'Language Learner',
   'app.practice': 'Øv {language}',
   'common.tryAgain': 'Prøv igen',

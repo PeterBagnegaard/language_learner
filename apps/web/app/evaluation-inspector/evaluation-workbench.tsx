@@ -24,7 +24,8 @@ type StrategyKey =
   | 'transcript_first_v1'
   | 'realtime_audio_v1'
   | 'hybrid_audio_text_v1'
-  | 'simple_audio_text_v1';
+  | 'simple_audio_text_v1'
+  | 'written_text_v1';
 type FeedbackVerdict = 'useful' | 'correct_but_unimportant' | 'incorrect';
 
 const stageLabels: Record<
@@ -62,7 +63,9 @@ export function EvaluationWorkbench({
     'communication_first_v1',
   );
   const [strategyKey, setStrategyKey] = useState<StrategyKey>(
-    'simple_audio_text_v1',
+    evaluation.evaluation?.strategyKey === 'written_text_v1'
+      ? 'written_text_v1'
+      : 'simple_audio_text_v1',
   );
   const [promptOverlay, setPromptOverlay] = useState('');
   const [replaySourceVersion, setReplaySourceVersion] = useState<number | null>(
@@ -77,6 +80,16 @@ export function EvaluationWorkbench({
   const [reviewNote, setReviewNote] = useState('');
 
   const run = evaluation.evaluation;
+  const isWritten = run?.strategyKey === 'written_text_v1';
+  useEffect(() => {
+    setStrategyKey((current) =>
+      isWritten
+        ? 'written_text_v1'
+        : current === 'written_text_v1'
+          ? 'simple_audio_text_v1'
+          : current,
+    );
+  }, [isWritten]);
 
   const refreshOptions = useCallback(async () => {
     const [versionResult, policyResult] = await Promise.all([
@@ -131,10 +144,11 @@ export function EvaluationWorkbench({
       body: {
         strategyKey,
         policyKey,
-        promptOverlay:
-          strategyKey === 'simple_audio_text_v1'
-            ? null
-            : promptOverlay.trim() || null,
+        promptOverlay: ['simple_audio_text_v1', 'written_text_v1'].includes(
+          strategyKey,
+        )
+          ? null
+          : promptOverlay.trim() || null,
         replaySourceVersion: [
           'hybrid_audio_text_v1',
           'simple_audio_text_v1',
@@ -327,23 +341,34 @@ export function EvaluationWorkbench({
                   setReplaySourceVersion(null);
                 }}
               >
-                <option value="transcript_first_v1">Transcript first</option>
-                <option value="realtime_audio_v1">
-                  Realtime audio discovery (diagnostic)
-                </option>
-                <option value="simple_audio_text_v1">
-                  Simple audio + transcript (errors only)
-                </option>
-                <option value="hybrid_audio_text_v1">
-                  Hybrid audio + transcript (diagnostic)
-                </option>
+                {!isWritten && (
+                  <>
+                    <option value="transcript_first_v1">
+                      Transcript first
+                    </option>
+                    <option value="realtime_audio_v1">
+                      Realtime audio discovery (diagnostic)
+                    </option>
+                    <option value="simple_audio_text_v1">
+                      Simple audio + transcript (errors only)
+                    </option>
+                    <option value="hybrid_audio_text_v1">
+                      Hybrid audio + transcript (diagnostic)
+                    </option>
+                  </>
+                )}
+                {isWritten && (
+                  <option value="written_text_v1">Written messages</option>
+                )}
               </select>
             </label>
             <p className="policy-description">
               Reruns are diagnostic versions. They never replace the learner’s
               published conversation review.
             </p>
-            {strategyKey !== 'simple_audio_text_v1' ? (
+            {!['simple_audio_text_v1', 'written_text_v1'].includes(
+              strategyKey,
+            ) ? (
               <label>
                 Policy
                 <select
@@ -361,9 +386,11 @@ export function EvaluationWorkbench({
               </label>
             ) : null}
             <p className="policy-description">
-              {strategyKey === 'simple_audio_text_v1'
-                ? 'Detect all evidence-backed errors; retain uncertainty. No correction or priority filtering.'
-                : policies.find(({ key }) => key === policyKey)?.description}
+              {strategyKey === 'written_text_v1'
+                ? 'Analyze original messages and return up to four useful findings. No audio or progress measurement.'
+                : strategyKey === 'simple_audio_text_v1'
+                  ? 'Detect all evidence-backed errors; retain uncertainty. No correction or priority filtering.'
+                  : policies.find(({ key }) => key === policyKey)?.description}
             </p>
             {['hybrid_audio_text_v1', 'simple_audio_text_v1'].includes(
               strategyKey,
@@ -393,7 +420,9 @@ export function EvaluationWorkbench({
                 </select>
               </label>
             ) : null}
-            {strategyKey !== 'simple_audio_text_v1' ? (
+            {!['simple_audio_text_v1', 'written_text_v1'].includes(
+              strategyKey,
+            ) ? (
               <label>
                 Developer prompt overlay
                 <textarea
@@ -439,7 +468,8 @@ export function EvaluationWorkbench({
           {Object.entries(stageLabels)
             .filter(
               ([stage]) =>
-                run?.strategyKey !== 'simple_audio_text_v1' ||
+                (run?.strategyKey !== 'simple_audio_text_v1' &&
+                  run?.strategyKey !== 'written_text_v1') ||
                 traces.has(stage as keyof typeof stageLabels),
             )
             .map(([stage, label]) => {
@@ -493,7 +523,7 @@ export function EvaluationWorkbench({
         <p className="eyebrow">Human review</p>
         <h2>Review utterance findings</h2>
         <p>
-          {run.strategyKey === 'simple_audio_text_v1'
+          {['simple_audio_text_v1', 'written_text_v1'].includes(run.strategyKey)
             ? 'Record missed errors or a review note for this evaluation version.'
             : 'Judge whether the utterance was correctly flagged, then assess each linguistic category independently.'}
         </p>

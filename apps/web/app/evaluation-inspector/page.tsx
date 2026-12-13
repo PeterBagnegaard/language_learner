@@ -402,121 +402,137 @@ export default function EvaluationInspector() {
             </div>
           </section>
 
-          <TranscriptionAudio
-            key={session.id}
-            sessionId={session.id}
-            client={platformClient}
-            windowTranscription={isWindowTranscription(
-              evaluation?.evaluation?.providerMetadata,
-            )}
-            track={transcriptionSource(
-              tracks,
-              evaluation?.evaluation?.providerMetadata,
-            )}
-            playerRef={transcriptionAudioRef}
-            onPlay={pause}
-          />
-
-          <section className="card playback-card">
-            <div className="playback-heading">
-              <div>
-                <p className="eyebrow">Conversation timeline</p>
-                <h2>
-                  {formatTime(currentMs)} / {formatTime(durationMs)}
-                </h2>
-              </div>
-              <button
-                onClick={playing ? pause : () => play()}
-                disabled={tracks.length === 0}
-              >
-                {playing ? 'Pause' : 'Play conversation'}
-              </button>
-            </div>
-            <div className="timeline">
-              <input
-                aria-label="Conversation position"
-                type="range"
-                min={0}
-                max={durationMs}
-                value={Math.round(currentMs)}
-                onChange={(event) => seek(Number(event.target.value))}
-              />
-              <div className="timeline-markers" aria-label="Evaluation markers">
-                {simpleFindings.map((finding) => (
-                  <button
-                    className={`timeline-marker ${finding.status === 'supported' ? 'accepted' : finding.status === 'uncertain' ? 'uncertain' : 'rejected'}`}
-                    key={finding.id}
-                    style={{ left: `${(finding.startMs / durationMs) * 100}%` }}
-                    title={`${finding.status}: ${finding.description}`}
-                    onClick={() => seek(finding.startMs)}
-                  />
-                ))}
-                {proposals.map(({ proposal, span }) =>
-                  span ? (
-                    <button
-                      className={`timeline-marker ${proposal.disposition}`}
-                      key={proposal.id}
-                      style={{ left: `${(span.startMs / durationMs) * 100}%` }}
-                      title={`${proposal.disposition}: ${proposal.utterance}`}
-                      onClick={() => seek(Math.max(0, span.startMs - 750))}
-                    />
-                  ) : null,
+          {session.conversationMode !== 'text' && (
+            <>
+              <TranscriptionAudio
+                key={session.id}
+                sessionId={session.id}
+                client={platformClient}
+                windowTranscription={isWindowTranscription(
+                  evaluation?.evaluation?.providerMetadata,
                 )}
-              </div>
-            </div>
-            {playbackError ? (
-              <p className="error-banner">{playbackError}</p>
-            ) : null}
-            {tracks.length === 0 ? (
-              <p>
-                No retained audio is available. Transcript review still works.
-              </p>
-            ) : (
-              <div className="track-list">
-                {tracks.map((track) => (
-                  <div className="track" key={track.media.id}>
-                    <audio
-                      preload="metadata"
-                      src={track.playback.url}
-                      onError={(event) => {
-                        const mediaError = event.currentTarget.error;
-                        reportPlaybackError(
-                          `Could not load the ${track.media.trackKind.replace('_', ' ')} track${mediaError?.message ? `: ${mediaError.message}` : ''}`,
-                        );
-                      }}
-                      ref={(element) => {
-                        if (element)
-                          audioRefs.current.set(track.media.id, element);
-                        else audioRefs.current.delete(track.media.id);
-                      }}
-                    />
-                    <strong>{track.media.trackKind.replace('_', ' ')}</strong>
-                    <span>
-                      {track.playback.mediaType}
-                      {track.playback.normalized ? ' playback derivative' : ''}
-                    </span>
-                    <span>{formatAlignment(track.media)}</span>
-                    <label>
-                      Offset
-                      <input
-                        type="number"
-                        step={100}
-                        value={offsets[track.media.id] ?? 0}
-                        onChange={(event) => {
-                          pause();
-                          setOffsets((current) => ({
-                            ...current,
-                            [track.media.id]: Number(event.target.value),
-                          }));
-                        }}
-                      />
-                      ms
-                    </label>
+                track={transcriptionSource(
+                  tracks,
+                  evaluation?.evaluation?.providerMetadata,
+                )}
+                playerRef={transcriptionAudioRef}
+                onPlay={pause}
+              />
+
+              <section className="card playback-card">
+                <div className="playback-heading">
+                  <div>
+                    <p className="eyebrow">Conversation timeline</p>
+                    <h2>
+                      {formatTime(currentMs)} / {formatTime(durationMs)}
+                    </h2>
                   </div>
-                ))}
-              </div>
-            )}
-          </section>
+                  <button
+                    onClick={playing ? pause : () => play()}
+                    disabled={tracks.length === 0}
+                  >
+                    {playing ? 'Pause' : 'Play conversation'}
+                  </button>
+                </div>
+                <div className="timeline">
+                  <input
+                    aria-label="Conversation position"
+                    type="range"
+                    min={0}
+                    max={durationMs}
+                    value={Math.round(currentMs)}
+                    onChange={(event) => seek(Number(event.target.value))}
+                  />
+                  <div
+                    className="timeline-markers"
+                    aria-label="Evaluation markers"
+                  >
+                    {simpleFindings.map((finding) => (
+                      <button
+                        className={`timeline-marker ${finding.status === 'supported' ? 'accepted' : finding.status === 'uncertain' ? 'uncertain' : 'rejected'}`}
+                        key={finding.id}
+                        style={{
+                          left: `${(finding.startMs / durationMs) * 100}%`,
+                        }}
+                        title={`${finding.status}: ${finding.description}`}
+                        onClick={() => seek(finding.startMs)}
+                      />
+                    ))}
+                    {proposals.map(({ proposal, span }) =>
+                      span ? (
+                        <button
+                          className={`timeline-marker ${proposal.disposition}`}
+                          key={proposal.id}
+                          style={{
+                            left: `${(span.startMs / durationMs) * 100}%`,
+                          }}
+                          title={`${proposal.disposition}: ${proposal.utterance}`}
+                          onClick={() => seek(Math.max(0, span.startMs - 750))}
+                        />
+                      ) : null,
+                    )}
+                  </div>
+                </div>
+                {playbackError ? (
+                  <p className="error-banner">{playbackError}</p>
+                ) : null}
+                {tracks.length === 0 ? (
+                  <p>
+                    No retained audio is available. Transcript review still
+                    works.
+                  </p>
+                ) : (
+                  <div className="track-list">
+                    {tracks.map((track) => (
+                      <div className="track" key={track.media.id}>
+                        <audio
+                          preload="metadata"
+                          src={track.playback.url}
+                          onError={(event) => {
+                            const mediaError = event.currentTarget.error;
+                            reportPlaybackError(
+                              `Could not load the ${track.media.trackKind.replace('_', ' ')} track${mediaError?.message ? `: ${mediaError.message}` : ''}`,
+                            );
+                          }}
+                          ref={(element) => {
+                            if (element)
+                              audioRefs.current.set(track.media.id, element);
+                            else audioRefs.current.delete(track.media.id);
+                          }}
+                        />
+                        <strong>
+                          {track.media.trackKind.replace('_', ' ')}
+                        </strong>
+                        <span>
+                          {track.playback.mediaType}
+                          {track.playback.normalized
+                            ? ' playback derivative'
+                            : ''}
+                        </span>
+                        <span>{formatAlignment(track.media)}</span>
+                        <label>
+                          Offset
+                          <input
+                            type="number"
+                            step={100}
+                            value={offsets[track.media.id] ?? 0}
+                            onChange={(event) => {
+                              pause();
+                              setOffsets((current) => ({
+                                ...current,
+                                [track.media.id]: Number(event.target.value),
+                              }));
+                            }}
+                          />
+                          ms
+                        </label>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+            </>
+          )}
 
           <details
             className="card"
@@ -527,11 +543,19 @@ export default function EvaluationInspector() {
             <summary>Full conversation and findings</summary>
             <section className="inspector-columns">
               <section className="card transcript-panel">
-                <p className="eyebrow">Timestamped transcript</p>
+                <p className="eyebrow">
+                  {session.conversationMode === 'text'
+                    ? 'Original written messages'
+                    : 'Timestamped transcript'}
+                </p>
                 <h2>Conversation</h2>
                 <ol>
                   {[...session.turns]
-                    .sort((left, right) => left.startedAtMs - right.startedAtMs)
+                    .sort((left, right) =>
+                      session.conversationMode === 'text'
+                        ? (left.sequence ?? 0) - (right.sequence ?? 0)
+                        : left.startedAtMs - right.startedAtMs,
+                    )
                     .map((turn) => {
                       const evaluated = evaluation?.evaluation?.transcript.find(
                         ({ turnId }) => turnId === turn.id,
@@ -544,9 +568,11 @@ export default function EvaluationInspector() {
                           className={active ? 'active-turn' : ''}
                           key={turn.id}
                         >
-                          <button onClick={() => seek(turn.startedAtMs)}>
-                            {formatTime(turn.startedAtMs)}
-                          </button>
+                          {session.conversationMode !== 'text' && (
+                            <button onClick={() => seek(turn.startedAtMs)}>
+                              {formatTime(turn.startedAtMs)}
+                            </button>
+                          )}
                           <div>
                             <strong>{turn.speaker}</strong>
                             <p>{turn.liveTranscript}</p>
@@ -564,6 +590,19 @@ export default function EvaluationInspector() {
               </section>
 
               <section className="card proposal-panel">
+                {(evaluation?.evaluation?.writtenFindings ?? []).map(
+                  (finding) => (
+                    <aside className="learning-note" key={finding.id}>
+                      <strong>{finding.status}</strong>
+                      <blockquote>{finding.quote}</blockquote>
+                      <p>{finding.explanation}</p>
+                      {finding.suggestedCorrection && (
+                        <p>{finding.suggestedCorrection}</p>
+                      )}
+                      <p>{finding.reason}</p>
+                    </aside>
+                  ),
+                )}
                 <div className="proposal-heading">
                   <div>
                     <p className="eyebrow">Structured evidence</p>

@@ -82,6 +82,13 @@ export default function ConversationHistoryPage() {
                 </span>
                 <div className="history-title">
                   <strong>{session.taskTitle}</strong>
+                  <small>
+                    {t(
+                      session.conversationMode === 'text'
+                        ? 'written.write'
+                        : 'written.speak',
+                    )}
+                  </small>
                   <span>
                     {formatSessionDate(
                       session.endedAt ?? session.createdAt,

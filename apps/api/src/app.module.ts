@@ -1,3 +1,9 @@
+import { TextConversationController } from './text-conversation/text-conversation.controller.js';
+import {
+  TextConversationService,
+  TEXT_CONVERSATION_PROVIDER,
+} from './text-conversation/text-conversation.service.js';
+import { OpenAITextConversationProvider } from './text-conversation/openai-text-conversation.provider.js';
 import { TaskKeywordController } from './task-keywords/task-keyword.controller.js';
 import {
   TaskKeywordService,
@@ -34,6 +40,7 @@ export class AppModule {
     return {
       module: AppModule,
       controllers: [
+        TextConversationController,
         DictionaryController,
         TaskKeywordController,
         HealthController,
@@ -43,6 +50,11 @@ export class AppModule {
         MediaController,
       ],
       providers: [
+        TextConversationService,
+        {
+          provide: TEXT_CONVERSATION_PROVIDER,
+          useFactory: () => new OpenAITextConversationProvider(config),
+        },
         DictionaryService,
         TaskKeywordService,
         {

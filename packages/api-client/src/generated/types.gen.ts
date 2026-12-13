@@ -86,6 +86,7 @@ export type UpdateTaskInput = {
 
 export type Session = {
     id: string;
+    conversationMode?: 'speech' | 'text';
     learnerId: string;
     ownerUserId: string;
     task: {
@@ -128,6 +129,7 @@ export type Session = {
         metadata?: {
             [key: string]: unknown;
         };
+        sequence?: number | null;
     }>;
     events: Array<{
         id: string;
@@ -207,6 +209,7 @@ export type Sessions = {
     items: Array<{
         id: string;
         taskTitle: string;
+        conversationMode?: 'speech' | 'text';
         status: 'created' | 'active' | 'ending' | 'awaiting_evaluation' | 'evaluating' | 'review_ready' | 'completed' | 'failed';
         taskOutcome: 'completed' | 'partially_completed' | 'abandoned' | 'timed_out' | null;
         startedAt: string | null;
@@ -241,6 +244,7 @@ export type Turn = {
     metadata?: {
         [key: string]: unknown;
     };
+    sequence?: number | null;
 };
 
 export type SessionEventInput = {
@@ -500,7 +504,7 @@ export type SessionEvaluation = {
             endMs: number;
             text: string;
             confidence: number | null;
-            source: 'audio_transcription' | 'live_fallback' | 'golden';
+            source: 'audio_transcription' | 'live_fallback' | 'golden' | 'written_text';
         }>;
         proposals: Array<{
             id: string;
@@ -793,6 +797,15 @@ export type SessionEvaluation = {
                 source: 'transcript' | 'audio';
             }>;
         }>;
+        writtenFindings?: Array<{
+            turnId: string;
+            quote: string;
+            explanation: string;
+            suggestedCorrection: string | null;
+            status: 'supported' | 'uncertain';
+            reason: string;
+            id: string;
+        }>;
         stageTraces: Array<{
             stage: 'transcription' | 'evidence_preparation' | 'audio_discovery' | 'text_discovery' | 'candidate_merge' | 'linguistic_adjudication' | 'proposal_generation' | 'audio_verification' | 'adjudication' | 'recommendation_selection';
             status: 'completed' | 'failed' | 'skipped';
@@ -822,7 +835,7 @@ export type EvaluationRerun = {
 };
 
 export type EvaluationRerunInput = {
-    strategyKey?: 'transcript_first_v1' | 'realtime_audio_v1' | 'hybrid_audio_text_v1' | 'simple_audio_text_v1';
+    strategyKey?: 'transcript_first_v1' | 'realtime_audio_v1' | 'hybrid_audio_text_v1' | 'simple_audio_text_v1' | 'written_text_v1';
     policyKey?: 'balanced_v1' | 'communication_first_v1';
     promptOverlay?: string | null;
     transcriptOverride?: {
@@ -1008,6 +1021,268 @@ export type DictionaryLookup = {
     }>;
     continuation: string | null;
 };
+
+export type GetTextConversationData = {
+    body?: never;
+    path: {
+        sessionId: string;
+    };
+    query?: never;
+    url: '/v1/sessions/{sessionId}/text';
+};
+
+export type GetTextConversationErrors = {
+    /**
+     * Invalid message
+     */
+    400: ErrorEnvelope;
+    /**
+     * Authentication required
+     */
+    401: ErrorEnvelope;
+    /**
+     * Session not found
+     */
+    404: ErrorEnvelope;
+    /**
+     * Conversation changed or reply pending
+     */
+    409: ErrorEnvelope;
+    /**
+     * Tutor unavailable
+     */
+    503: ErrorEnvelope;
+};
+
+export type GetTextConversationError = GetTextConversationErrors[keyof GetTextConversationErrors];
+
+export type GetTextConversationResponses = {
+    /**
+     * Written conversation
+     */
+    200: {
+        session: {
+            id: string;
+            conversationMode?: 'speech' | 'text';
+            learnerId: string;
+            ownerUserId: string;
+            task: {
+                id: string;
+                version: number;
+                type: 'roleplay';
+                title: string;
+                scenario: string;
+                primaryLanguage: string;
+                targetLanguage: string;
+                learnerRole: string;
+                tutorRole: string;
+                objective: string;
+                criteria: Array<{
+                    id: string;
+                    key: string;
+                    description: string;
+                    required: boolean;
+                    position: number;
+                }>;
+                keywords?: Array<{
+                    target: string;
+                    meaning: string;
+                }>;
+            };
+            status: 'created' | 'active' | 'ending' | 'awaiting_evaluation' | 'evaluating' | 'review_ready' | 'completed' | 'failed';
+            version: number;
+            startedAt: string | null;
+            endedAt: string | null;
+            taskOutcome: 'completed' | 'partially_completed' | 'abandoned' | 'timed_out' | null;
+            turns: Array<{
+                id: string;
+                speaker: 'learner' | 'tutor';
+                startedAtMs: number;
+                endedAtMs: number;
+                detectedLanguage: string | null;
+                liveTranscript: string;
+                evaluationTranscript?: string | null;
+                audioReferenceId?: string | null;
+                metadata?: {
+                    [key: string]: unknown;
+                };
+                sequence?: number | null;
+            }>;
+            events: Array<{
+                id: string;
+                createdAt: string;
+                type: 'hint_used';
+                turnId: string | null;
+                payload: {
+                    hintType: 'lexical' | 'translation' | 'grammar' | 'comprehension' | 'pronunciation' | 'sentence_starter';
+                    requestedBy: 'learner' | 'tutor';
+                    sourceLanguage?: string | null;
+                    sourceExpression?: string | null;
+                    targetLanguage?: string | null;
+                    targetExpression?: string | null;
+                    timestampMs?: number | null;
+                };
+            } | {
+                id: string;
+                createdAt: string;
+                type: 'learning_candidate';
+                turnId: string;
+                payload: {
+                    candidateType: 'grammar' | 'vocabulary_gap' | 'word_choice' | 'syntax' | 'comprehension' | 'fluency' | 'pronunciation';
+                    observedText?: string | null;
+                    suggestedText?: string | null;
+                    concept?: string | null;
+                    confidence: number;
+                    startTimestampMs?: number | null;
+                    endTimestampMs?: number | null;
+                    impact?: 'non_blocking' | 'blocking';
+                };
+            } | {
+                id: string;
+                createdAt: string;
+                type: 'task_criterion_completed';
+                turnId: string | null;
+                payload: {
+                    criterionId: string;
+                    evidenceTurnIds: Array<string>;
+                    confidence: number;
+                };
+            } | {
+                id: string;
+                createdAt: string;
+                type: 'user_saved_vocabulary';
+                turnId: string | null;
+                payload: {
+                    expression: string;
+                    language: string;
+                    context?: string | null;
+                    reason: 'explicit_user_save';
+                };
+            } | {
+                id: string;
+                createdAt: string;
+                type: 'task_completion_requested';
+                turnId: null;
+                payload: {
+                    reason: 'natural_completion' | 'learner_request' | 'tutor_judgment';
+                    evidenceTurnIds?: Array<string>;
+                };
+            } | {
+                id: string;
+                createdAt: string;
+                type: 'language_switch';
+                turnId: string | null;
+                payload: {
+                    fromLanguage: string;
+                    toLanguage: string;
+                    reason: 'learner_help' | 'learner_choice' | 'tutor_choice' | 'unknown';
+                    timestampMs?: number | null;
+                };
+            }>;
+            completedCriterionIds: Array<string>;
+        };
+        pendingRequest: {
+            requestId: string;
+            text: string | null;
+            retryable: boolean;
+            retryAfterMs: number;
+        } | null;
+    };
+};
+
+export type GetTextConversationResponse = GetTextConversationResponses[keyof GetTextConversationResponses];
+
+export type StartTextConversationData = {
+    body?: {
+        requestId: string;
+    };
+    path: {
+        sessionId: string;
+    };
+    query?: never;
+    url: '/v1/sessions/{sessionId}/text/start';
+};
+
+export type StartTextConversationErrors = {
+    /**
+     * Invalid message
+     */
+    400: ErrorEnvelope;
+    /**
+     * Authentication required
+     */
+    401: ErrorEnvelope;
+    /**
+     * Session not found
+     */
+    404: ErrorEnvelope;
+    /**
+     * Conversation changed or reply pending
+     */
+    409: ErrorEnvelope;
+    /**
+     * Tutor unavailable
+     */
+    503: ErrorEnvelope;
+};
+
+export type StartTextConversationError = StartTextConversationErrors[keyof StartTextConversationErrors];
+
+export type StartTextConversationResponses = {
+    /**
+     * Written conversation
+     */
+    201: Session;
+};
+
+export type StartTextConversationResponse = StartTextConversationResponses[keyof StartTextConversationResponses];
+
+export type SendTextMessageData = {
+    body?: {
+        requestId: string;
+        text: string;
+        expectedSessionVersion: number;
+    };
+    path: {
+        sessionId: string;
+    };
+    query?: never;
+    url: '/v1/sessions/{sessionId}/text/messages';
+};
+
+export type SendTextMessageErrors = {
+    /**
+     * Invalid message
+     */
+    400: ErrorEnvelope;
+    /**
+     * Authentication required
+     */
+    401: ErrorEnvelope;
+    /**
+     * Session not found
+     */
+    404: ErrorEnvelope;
+    /**
+     * Conversation changed or reply pending
+     */
+    409: ErrorEnvelope;
+    /**
+     * Tutor unavailable
+     */
+    503: ErrorEnvelope;
+};
+
+export type SendTextMessageError = SendTextMessageErrors[keyof SendTextMessageErrors];
+
+export type SendTextMessageResponses = {
+    /**
+     * Written conversation
+     */
+    201: Session;
+};
+
+export type SendTextMessageResponse = SendTextMessageResponses[keyof SendTextMessageResponses];
 
 export type GenerateTaskKeywordsData = {
     body?: {
@@ -1379,6 +1654,7 @@ export type ListSessionsResponse = ListSessionsResponses[keyof ListSessionsRespo
 export type CreateSessionData = {
     body?: {
         taskId: string;
+        conversationMode?: 'speech' | 'text';
     };
     headers?: {
         'Idempotency-Key'?: string;

@@ -19,7 +19,11 @@ export class MediaRepository {
   ): Promise<MediaReference> {
     return this.connection.database.transaction(async (transaction) => {
       const [owned] = await transaction
-        .select({ ownerUserId: sessions.ownerUserId, status: sessions.status })
+        .select({
+          ownerUserId: sessions.ownerUserId,
+          status: sessions.status,
+          conversationMode: sessions.conversationMode,
+        })
         .from(sessions)
         .innerJoin(appUsers, eq(appUsers.id, sessions.ownerUserId))
         .where(
@@ -31,6 +35,11 @@ export class MediaRepository {
         .limit(1)
         .for('update');
       if (!owned) throw new DomainError('not_found', 'Session not found');
+      if (owned.conversationMode === 'text')
+        throw new DomainError(
+          'invalid_command',
+          'Written conversations do not accept audio uploads',
+        );
       if (owned.status !== 'active') {
         throw new DomainError(
           'invalid_state',
